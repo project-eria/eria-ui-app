@@ -1271,6 +1271,25 @@ name = "eria-ui-app"
 version = "0.6.0"
 dependencies = [
  "base64 0.23.1",
+ "ed25519-dalek",
+ "eria-ui-core",
+ "futures-util",
+ "log",
+ "minisign-verify",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tar",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-updater",
+]
+
+[[package]]
+name = "eria-ui-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
  "block2",
  "bytes",
  "core-foundation 0.10.1",
@@ -1284,23 +1303,18 @@ dependencies = [
  "keyring",
  "log",
  "mdns-sd",
- "minisign-verify",
  "objc2",
  "objc2-foundation",
  "objc2-local-authentication",
  "p256",
  "pcsc",
- "reqwest",
  "rustls",
  "rustls-pki-types",
  "security-framework",
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "tar",
  "tauri",
- "tauri-build",
- "tauri-plugin-updater",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

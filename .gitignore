@@ -9,4 +9,3 @@ static/sdk/
 # Tauri build output
 src-tauri/target/
 src-tauri/gen/
-build-admin/

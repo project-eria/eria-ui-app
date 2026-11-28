@@ -37,13 +37,4 @@ scripts/pack-theme.sh <theme-folder> <out-folder> ~/.tauri/eria.key
 - Accepted by **development builds only**; signs the test fixtures and the example themes by
   default. Never use it for a real theme.
 
-## Deployment roots (TLS)
-
-The relays and auth show certificates signed by the coordinator's deployment key
-(AUTH-DESIGN §1.1); the app trusts only these roots and checks the role name.
-
-- [`roots.pem`](roots.pem): the house's roots, from `eria-coordinator tls-root` on the coordinator
-  (the active deployment key, then its cold spare). **Empty until set: a release build
-  fails without it** (build.rs).
-- [`test-roots.pem`](test-roots.pem): the root of the eria-dummy test house
-  (`src/golang/apps/eria-dummy/pki`), accepted by development builds only.
+The deployment roots (TLS) are in [eria-ui-core](../../../eria-ui-core/keys/README.md).

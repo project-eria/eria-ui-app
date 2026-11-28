@@ -161,11 +161,10 @@ fn check(id: &str, hash: &str, archive: &[u8], sig: &str) -> Result<Theme, Strin
         }
     }
     for key in ["preview", "icons"] {
-        if let Some(tag) = manifest.get(key) {
-            if !tag.as_str().is_some_and(|t| t.starts_with(&prefix)) {
+        if let Some(tag) = manifest.get(key)
+            && !tag.as_str().is_some_and(|t| t.starts_with(&prefix)) {
                 return Err(format!("{key} tag must start with {prefix}"));
             }
-        }
     }
     for aspect in manifest["aspects"].as_array().into_iter().flatten() {
         if !aspect["css"]
@@ -178,11 +177,10 @@ fn check(id: &str, hash: &str, archive: &[u8], sig: &str) -> Result<Theme, Strin
     // Stylesheets of the sign-in page and of the app's panels (THEMES.md, Sign-in,
     // Panels): CSS only, the page and the panels are the app's.
     for key in ["login", "panels"] {
-        if let Some(css) = manifest.get(key) {
-            if !css.as_str().is_some_and(|css| css.ends_with(".css") && files.contains_key(css)) {
+        if let Some(css) = manifest.get(key)
+            && !css.as_str().is_some_and(|css| css.ends_with(".css") && files.contains_key(css)) {
                 return Err(format!("{key} must name a CSS file of the theme"));
             }
-        }
     }
     // Set by the app, never by the theme: covered by its own accessibility
     // report or not (THEMES.md, Accessibility).

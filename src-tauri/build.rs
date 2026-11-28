@@ -30,12 +30,4 @@ fn check_theme_keys() {
         !real.trim().is_empty(),
         "release build without the update key in {key}"
     );
-    // The deployment roots (eria-coordinator tls-root): the test root is accepted
-    // with debug assertions only, like the theme test key (pki.rs).
-    let roots = "keys/roots.pem";
-    println!("cargo:rerun-if-changed={roots}");
-    assert!(
-        std::fs::read_to_string(roots).unwrap_or_default().contains("BEGIN CERTIFICATE"),
-        "release build without the house's deployment roots in {roots}"
-    );
 }

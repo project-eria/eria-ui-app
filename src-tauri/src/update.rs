@@ -8,7 +8,7 @@
 //! descriptor's before the updater checks the update key's minisign and
 //! installs. The admin's manifest given to the updater decides nothing.
 
-use crate::pki;
+use eria_ui_core::pki;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -103,11 +103,6 @@ pub async fn consider(app: AppHandle, server: String, release: Value) {
     if tauri::is_dev() {
         return log::info!("update {} ignored in tauri dev", release["version"]);
     }
-    // The published releases are eria-ui-app's: eria-ui-admin (same code,
-    // another bundle) would install the user app over itself.
-    if app.config().identifier != "com.eria.app" {
-        return log::info!("update {} is for eria-ui-app, ignored here", release["version"]);
-    }
     let updates = app.state::<std::sync::Arc<Updates>>();
     let current = app.package_info().version.to_string();
     let r = match allowed(&release, &target(), &current, &pki::deployment_keys()) {
@@ -137,7 +132,7 @@ pub async fn consider(app: AppHandle, server: String, release: Value) {
 }
 
 async fn fetch(app: &AppHandle, server: &str, r: &AppRelease) -> Result<(Update, Vec<u8>), String> {
-    let mut endpoint = crate::channel::ws_url(server)?;
+    let mut endpoint = eria_ui_core::channel::ws_url(server)?;
     endpoint.set_scheme(if endpoint.scheme() == "ws" { "http" } else { "https" }).ok();
     endpoint.set_path(&format!("/api/release/{}", r.target));
     let tls = (*pki::client_config_for(&[pki::ROLE_RELAY])?).clone();

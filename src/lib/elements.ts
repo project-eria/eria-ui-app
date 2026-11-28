@@ -70,15 +70,6 @@ export function serviceOf(e: Element, services: Service[]): Service | undefined 
 /** Variants a service offers in Base, with their sizes. */
 export const variantsOf = (service: Service): Sizes => resolve(service.capability)?.sizes ?? {};
 
-/** A new element for a service, with its widget's default variant and size. */
-export function serviceElement(service: Service): Element {
-	const variant = widgetFor(service)!.props.variant as Variant;
-	return withBase(
-		{ id: newId(), type: 'service', thing: service.thing, capability: service.capability },
-		{ variant, size: variantsOf(service)[variant]![0] }
-	);
-}
-
 /** Grid size of an element. */
 export const sizeOf = (e: Element): Size => baseOf(e).size ?? [2, 1];
 

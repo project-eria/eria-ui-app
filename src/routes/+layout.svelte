@@ -1,7 +1,6 @@
 <script lang="ts">
 	// Base frame (lot 21, design screen 1): a sidebar with the house's pages
-	// and their management (eria-ui-app), or the administration (eria-ui-admin,
-	// level 0 only), a header with the breadcrumb and the connection state,
+	// and their management, a header with the breadcrumb and the connection state,
 	// persistent error alerts. A page in another theme draws the whole window,
 	// with the app's own menu to come back.
 	import '@fontsource-variable/atkinson-hyperlegible-next';
@@ -16,19 +15,9 @@
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
 	import FilesIcon from '@lucide/svelte/icons/files';
-	import MonitorIcon from '@lucide/svelte/icons/monitor';
-	import BoxesIcon from '@lucide/svelte/icons/boxes';
-	import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
-	import UsersIcon from '@lucide/svelte/icons/users';
-	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
-	import CpuIcon from '@lucide/svelte/icons/cpu';
-	import NetworkIcon from '@lucide/svelte/icons/network';
-	import PackageIcon from '@lucide/svelte/icons/package';
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
-	import ServerIcon from '@lucide/svelte/icons/server';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -39,8 +28,6 @@
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import LockIcon from '@lucide/svelte/icons/lock';
 	import Server from '#lib/Server.svelte';
 	import BottomBar from '#lib/BottomBar.svelte';
 	import DisplayOptions from '#lib/DisplayOptions.svelte';
@@ -54,7 +41,6 @@
 		canShowProfiles,
 		changeServer,
 		currentServer,
-		locate,
 		pagesOf,
 		profileOf,
 		PROFILE_FORMATS,
@@ -71,58 +57,37 @@
 	import MonitorSmartphoneIcon from '@lucide/svelte/icons/monitor-smartphone';
 	import Enroll from '#lib/Enroll.svelte';
 	import { client } from '#lib/client/eria.ts';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
 	import { colorVar } from '#lib/servers.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { build } from '#lib/build.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { initials, levelLabel } from '#lib/time.ts';
-	import { ADMIN } from '#lib/mode.ts';
-	import OrderDialog from '#lib/admin/OrderDialog.svelte';
 	import Validations from '#lib/Validations.svelte';
 	import BioNotice from '#lib/BioNotice.svelte';
 	import UpdateNotice from '#lib/UpdateNotice.svelte';
 	import { contextName, ignoreFor, resume, ruleName, situation } from '#lib/situation.svelte.ts';
 	import NewPage from '#lib/NewPage.svelte';
 	import PagesPlan from '#lib/PagesPlan.svelte';
-	import AdminSessionWatch from '#lib/AdminSessionWatch.svelte';
 	import type { WidgetErrorDetail } from '../widgets/base';
 
 	let { children } = $props();
 
-	const signedIn = $derived(ADMIN ? app.admin : app.me != null && (app.me.level ?? 9) < 9);
-	// eria-ui-admin: the admin session; eria-ui-app: the parents, who manage the pages.
-	const isAdmin = $derived(ADMIN ? app.admin : canManagePages());
-	// Who may change the server: the admin; in eria-ui-app, a terminal not
-	// enrolled yet (it reaches nothing) or a signed-in parent (level 1). A
-	// screen in a hallway, with nobody or a child signed in, keeps its server.
-	const canSwitch = $derived(ADMIN ? isAdmin : ['none', 'pending', 'expired'].includes(app.enrollment ?? '') || canManagePages());
+	const signedIn = $derived(app.me != null && (app.me.level ?? 9) < 9);
+	// The parents, who manage the pages.
+	const canManage = $derived(canManagePages());
+	// Who may change the server: a terminal not enrolled yet (it reaches nothing)
+	// or a signed-in parent (level 1). A screen in a hallway, with nobody or a
+	// child signed in, keeps its server.
+	const canSwitch = $derived(['none', 'pending', 'expired'].includes(app.enrollment ?? '') || canManage);
 	// This terminal is not enrolled with auth yet, or waits for the admin.
 	const enrolling = $derived(!!app.server && (app.enrollment === 'none' || app.enrollment === 'pending' || app.enrollment === 'expired'));
 	const server = $derived(currentServer());
-	// The choice screen: no server chosen; eria-ui-admin: no coordinator, or another one asked.
-	const choosing = $derived(ADMIN ? app.choosing || (app.server !== undefined && !server) : app.server === null);
-	const title = ADMIN ? m.admin_title : m.app_title;
-	// Level 0 screens: the pages' management here, the rest in eria-ui-admin.
-	const adminLinks = [
-		{ href: '/terminals', label: m.nav_terminals, icon: MonitorIcon },
-		{ href: '/apps', label: m.nav_apps, icon: BoxesIcon },
-		{ href: '/profiles', label: m.nav_profiles, icon: UsersIcon },
-		{ href: '/rights', label: m.nav_rights, icon: ShieldCheckIcon },
-		{ href: '/things', label: m.nav_things, icon: CpuIcon },
-		{ href: '/journal', label: m.nav_journal, icon: ScrollTextIcon },
-		{ href: '/coordinator', label: m.nav_coordinator, icon: NetworkIcon },
-		{ href: '/catalog', label: m.nav_catalog, icon: PackageIcon },
-		{ href: '/servers', label: m.nav_coordinators, icon: ServerIcon }
-	];
-	const admin = $derived(
-		ADMIN ? (isAdmin ? adminLinks : adminLinks.filter((l) => coordinatorLinks.includes(l.href))) : []
-	);
+	// The choice screen: no server chosen.
+	const choosing = $derived(app.server === null);
+	const title = m.app_title;
 	// The pages of the profile shown (every page with an older server), its start page first.
 	const profile = $derived(shownProfile());
 	const pages = $derived.by(() => {
-		if (ADMIN) return [];
 		const home = startPage()?.id;
 		const list = profile ? pagesOf(profile.id) : app.pages;
 		return [...list]
@@ -140,38 +105,16 @@
 		app.shownProfile = id === terminalProfile()?.id ? '' : id;
 		void goto('/');
 	}
-	/** The other app's screens, not reachable from this one. */
-	const elsewhere = ADMIN ? [{ href: '/page' }] : adminLinks;
-	// eria-ui-admin shows nothing but the sign-in without the admin session,
-	// except the list of coordinators, to choose one: the coordinator's own screens ask
-	// it with the admin token (§3.5).
-	const coordinatorLinks = ['/servers'];
-	const onCoordinator = $derived(coordinatorLinks.some((h) => path === h || path.startsWith(`${h}/`)));
-	const gated = $derived(ADMIN && !isAdmin && !onCoordinator);
-
 	// The breadcrumb, and a unique window title per screen (WCAG 2.4.2).
 	const path = $derived(page.url.pathname);
-	const inAdmin = $derived(admin.some((l) => path === l.href || path.startsWith(`${l.href}/`)));
 	const current = $derived(
-		[...pages, ...admin, { href: '/login', label: m.sign_in }].find((l) => path === l.href || path.startsWith(`${l.href}/`))
+		[...pages, { href: '/login', label: m.sign_in }].find((l) => path === l.href || path.startsWith(`${l.href}/`))
 	);
-	// A screen under another one: a third crumb, its parent a link.
-	const subpages = [
-		{ href: '/terminals/profiles', label: m.nav_terminal_profiles },
-		{ href: '/rights/models', label: m.models_heading },
-		{ href: '/rights/simulator', label: m.rights_sim },
-		{ href: '/profiles/levels', label: m.levels_heading }
-	];
-	const sub = $derived(subpages.find((l) => path === l.href || path.startsWith(`${l.href}/`)));
-
 	// The look follows the page shown; the rest of the app is Ardoise, automatic.
 	$effect(() => {
 		const id = path.match(/^\/page\/([^/]+)/)?.[1];
 		// The sign-in page wears the aspect of the terminal's start page (its theme may dress it).
-		showAspect(id ? app.pages.find((p) => p.id === id) : path === '/login' && !ADMIN ? startPage() : undefined);
-	});
-	$effect(() => {
-		if (elsewhere.some((l) => path === l.href || path.startsWith(`${l.href}/`))) void goto('/', { replace: true });
+		showAspect(id ? app.pages.find((p) => p.id === id) : path === '/login' ? startPage() : undefined);
 	});
 
 	// The sidebar state is remembered on this terminal (shadcn's cookie).
@@ -200,13 +143,13 @@
 	let displayOpen = $state(false);
 	onMount(() => applyDisplay());
 
-	// The App menu shows the UI's version, and (app only) looks for a newer one on demand.
+	// The App menu shows the UI's version, and looks for a newer one on demand.
 	let uiVersion = $state('');
 	type UpdateCheck = { state: 'idle' | 'checking' | 'none' | 'ready' | 'failed'; version?: string; detail?: string };
 	let update = $state<UpdateCheck>({ state: 'idle' });
 	onMount(() => {
 		getVersion().then((v) => (uiVersion = v), () => {}); // none in the browser (pretend house)
-		if (!ADMIN) client.updateReady().then((v) => v && (update = { state: 'ready', version: v }), () => {});
+		client.updateReady().then((v) => v && (update = { state: 'ready', version: v }), () => {});
 	});
 	/** The menu stays open: its item says what happened, and installs once a version is ready. */
 	async function checkUpdate(e: Event) {
@@ -226,7 +169,7 @@
 	// The home page's content chosen by the context (CONTEXT-PAGES-DESIGN §3): its rule and the active contexts.
 	const shownRule = $derived(ruleName(situation.shown));
 	// The sleep screen of a rule (not while editing a page or signing in).
-	const sleeping = $derived(!ADMIN && !!situation.shown?.sleep && !page.url.searchParams.has('edit') && path !== '/login');
+	const sleeping = $derived(!!situation.shown?.sleep && !page.url.searchParams.has('edit') && path !== '/login');
 	let clock = $state(new Date());
 	$effect(() => {
 		if (!sleeping) return;
@@ -256,21 +199,6 @@
 						: m.update_check()
 	);
 
-	// eria-ui-admin: the server of the coordinator in use, typed when not found.
-	let typedServer = $state('');
-	let typedError = $state('');
-	async function useTypedServer(e: SubmitEvent) {
-		e.preventDefault();
-		try {
-			await client.setServerUrl(typedServer.trim());
-			typedError = '';
-			await locate();
-			app.server = currentServer()?.url || null;
-		} catch (err) {
-			typedError = err instanceof Error ? err.message : String(err);
-		}
-	}
-
 	async function leave() {
 		await signOut();
 		await goto('/');
@@ -279,27 +207,12 @@
 
 <svelte:head>
 	<title>
-		{choosing ? `${ADMIN ? m.coordinator_heading() : m.server_heading()} – ${title()}` : current ? `${sub ? `${sub.label()} – ` : ''}${current.label()} – ${title()}` : title()}
+		{choosing ? `${m.server_heading()} – ${title()}` : current ? `${current.label()} – ${title()}` : title()}
 	</title>
 </svelte:head>
 
 {#snippet userMenu()}
-	{#if ADMIN && app.admin}
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Sidebar.MenuButton {...props} size="lg">
-						<LockIcon />
-						<span class="truncate font-semibold">{m.admin_session_heading()}</span>
-						<ChevronsUpDownIcon class="ml-auto" />
-					</Sidebar.MenuButton>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content side="top" align="start" class="min-w-56">
-				<DropdownMenu.Item onSelect={leave}>{m.admin_sign_out()}</DropdownMenu.Item>
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
-	{:else if app.me && !ADMIN}
+	{#if app.me}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
@@ -333,7 +246,7 @@
 {/snippet}
 
 {#snippet brand()}
-	<img src={ADMIN ? "/admin-icon.svg" : "/app-icon.svg"} alt="" class="size-8 shrink-0 rounded-lg" />
+	<img src="/app-icon.svg" alt="" class="size-8 shrink-0 rounded-lg" />
 	<span class="grid flex-1 text-left leading-tight">
 		<span class="truncate font-semibold">{title()}</span>
 		<span class="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -357,19 +270,6 @@
 						<a href={link.href} aria-current={path === link.href ? 'page' : undefined} {...props}><link.icon /><span>{link.label()}</span></a>
 					{/snippet}
 				</Sidebar.MenuButton>
-				{@const subs = subpages.filter((sp) => sp.href.startsWith(`${link.href}/`))}
-				{#if subs.length}
-					<Sidebar.MenuSub>
-						{#each subs as sp (sp.href)}
-							{@const here = path === sp.href || path.startsWith(`${sp.href}/`)}
-							<Sidebar.MenuSubItem>
-								<Sidebar.MenuSubButton href={sp.href} isActive={here} aria-current={here ? 'page' : undefined}>
-									<span>{sp.label()}</span>
-								</Sidebar.MenuSubButton>
-							</Sidebar.MenuSubItem>
-						{/each}
-					</Sidebar.MenuSub>
-				{/if}
 			</Sidebar.MenuItem>
 		{/each}
 	</Sidebar.Menu>
@@ -378,34 +278,11 @@
 {#snippet connecting()}
 	<Card.Root class="w-full max-w-md">
 		<Card.Header>
-			<Card.Title>{ADMIN ? (server?.name ?? m.connecting()) : m.connecting()}</Card.Title>
-			<Card.Description class="font-mono break-all">{ADMIN ? server?.coordinatorUrl : app.server}</Card.Description>
+			<Card.Title>{m.connecting()}</Card.Title>
+			<Card.Description class="font-mono break-all">{app.server}</Card.Description>
 		</Card.Header>
 		<Card.Content class="flex flex-col gap-3">
-			{#if ADMIN && !app.server}
-				<!-- eria-ui-admin: the coordinator in use has no server found yet. -->
-				<p role="status" class="flex items-center gap-2"><Spinner />{m.admin_server_searching()}</p>
-				<p>{m.admin_server_none()}</p>
-				<form onsubmit={useTypedServer} class="grid gap-2" novalidate>
-					<Field.Field data-invalid={typedError ? true : undefined}>
-						<Field.Label for="typed-server">{m.admin_server_address()}</Field.Label>
-						<Input
-							id="typed-server"
-							type="url"
-							inputmode="url"
-							spellcheck="false"
-							bind:value={typedServer}
-							aria-describedby="typed-server-help typed-server-error"
-							aria-invalid={typedError ? 'true' : undefined}
-						/>
-						<Field.Description id="typed-server-help">{m.server_address_help()}</Field.Description>
-						<p id="typed-server-error" class="font-semibold text-destructive empty:hidden" role="alert">{typedError}</p>
-					</Field.Field>
-					<Button type="submit" variant="outline" class="justify-self-start">{m.admin_server_use()}</Button>
-				</form>
-			{:else}
-				<p role="status" class="flex items-center gap-2"><Spinner />{m.connecting_to({ server: app.server ?? '' })}</p>
-			{/if}
+			<p role="status" class="flex items-center gap-2"><Spinner />{m.connecting_to({ server: app.server ?? '' })}</p>
 			<!-- Always in the DOM so the message is announced when it appears. -->
 			<div role="alert">
 				{#if app.refused}
@@ -417,14 +294,14 @@
 		     saved ones stay one click away. -->
 		{#if app.saved.length > 1}
 			<Card.Content>
-				<h2 class="mb-2 text-sm font-semibold">{ADMIN ? m.nav_coordinators() : m.nav_servers()}</h2>
+				<h2 class="mb-2 text-sm font-semibold">{m.nav_servers()}</h2>
 				<ul class="grid gap-2">
 					{#each app.saved.filter((s) => !s.current) as s (s.id)}
 						<li class="flex items-center gap-2">
 							<span class="size-3 shrink-0 rounded-full" style="background: {colorVar(s.color)}" aria-hidden="true"></span>
 							<span class="grid min-w-0 flex-1">
 								<span class="font-semibold break-words">{s.name}</span>
-								<span class="font-mono text-xs break-all text-muted-foreground">{ADMIN ? s.coordinatorUrl : s.url}</span>
+								<span class="font-mono text-xs break-all text-muted-foreground">{s.url}</span>
 							</span>
 							<Button size="sm" variant="outline" onclick={() => switchServer(s.id)} aria-label="{m.server_use()} {s.name}">{m.server_use()}</Button>
 						</li>
@@ -433,20 +310,20 @@
 			</Card.Content>
 		{/if}
 		<Card.Footer>
-			<Button variant="outline" onclick={changeServer}>{ADMIN ? m.coordinator_heading() : m.server_change()}</Button>
+			<Button variant="outline" onclick={changeServer}>{m.server_change()}</Button>
 		</Card.Footer>
 	</Card.Root>
 {/snippet}
 
 {#if choosing}
 	<Server />
-{:else if !ADMIN && enrolling}
+{:else if enrolling}
 	<main id="content" class="grid min-h-svh place-items-center p-4"><Enroll /></main>
-{:else if !ADMIN && app.me === undefined && app.server && app.pages.length === 0}
+{:else if app.me === undefined && app.server && app.pages.length === 0}
 	<main id="content" class="grid min-h-svh place-items-center p-4">
 		{@render connecting()}
 	</main>
-{:else if app.server || ADMIN}
+{:else if app.server}
 	<!-- The page stays at the same place in both modes: a theme page asking for
 	     the whole window must not be destroyed and rebuilt by the switch. -->
 	{#if app.fullscreen}
@@ -460,11 +337,11 @@
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content side="top" align="end" class="min-w-56">
 			{#if uiVersion}<DropdownMenu.Label class="font-mono">{m.ui_version({ name: title(), version: uiVersion })}</DropdownMenu.Label>{/if}
-			{#if !ADMIN && uiVersion}
+			{#if uiVersion}
 				<DropdownMenu.Item onSelect={checkUpdate} aria-disabled={update.state === 'checking' ? 'true' : undefined}>{updateText}</DropdownMenu.Item>
 				<span role="status" class="sr-only">{update.state === 'idle' ? '' : updateText}</span>
 			{/if}
-			{#if !ADMIN && situation.shown}
+			{#if situation.shown}
 				<DropdownMenu.Separator />
 				<DropdownMenu.Label>
 					{m.situation_label({ rule: shownRule })}
@@ -490,11 +367,11 @@
 			<DropdownMenu.Separator />
 			<DropdownMenu.Group>
 				{#if signedIn}
-					{#if !ADMIN && page.params.id && path.startsWith('/page/') && canEditShown}
+					{#if page.params.id && path.startsWith('/page/') && canEditShown}
 						<!-- A theme page has no frame, hence no "Edit" button of its own. -->
 						<DropdownMenu.Item onSelect={() => goto(`/page/${page.params.id}?edit`)}>{m.edit_page()}</DropdownMenu.Item>
 					{/if}
-					{#if isAdmin}
+					{#if canManage}
 						<DropdownMenu.Item onSelect={() => (app.newPage = true)}>{m.page_new()}</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => (app.pagesPlan = true)}>{m.nav_screens()}</DropdownMenu.Item>
 					{/if}
@@ -532,7 +409,7 @@
 									{/snippet}
 								</DropdownMenu.Trigger>
 								<DropdownMenu.Content align="start" class="min-w-64">
-									<DropdownMenu.Label>{ADMIN ? m.nav_coordinators() : m.nav_servers()}</DropdownMenu.Label>
+									<DropdownMenu.Label>{m.nav_servers()}</DropdownMenu.Label>
 									<DropdownMenu.RadioGroup value={server?.id} onValueChange={(id) => id && id !== server?.id && void switchServer(id)}>
 										{#each app.saved as s (s.id)}
 											<DropdownMenu.RadioItem value={s.id} class="gap-2">
@@ -543,8 +420,7 @@
 									</DropdownMenu.RadioGroup>
 									<DropdownMenu.Separator />
 									<DropdownMenu.Group>
-										<DropdownMenu.Item onSelect={() => (ADMIN ? goto('/servers?add') : changeServer())}><PlusIcon />{m.server_add_more()}</DropdownMenu.Item>
-										{#if ADMIN}<DropdownMenu.Item onSelect={() => goto('/servers')}><SettingsIcon />{m.server_manage()}</DropdownMenu.Item>{/if}
+										<DropdownMenu.Item onSelect={() => changeServer()}><PlusIcon />{m.server_add_more()}</DropdownMenu.Item>
 									</DropdownMenu.Group>
 								</DropdownMenu.Content>
 							</DropdownMenu.Root>
@@ -559,7 +435,7 @@
 				</Sidebar.Menu>
 			</Sidebar.Header>
 			<Sidebar.Content>
-					{#if !ADMIN && canShowProfiles() && profile}
+					{#if canShowProfiles() && profile}
 						<!-- A parent on a desktop shows the other profiles, to make or change them. -->
 						<Sidebar.Group>
 							<Sidebar.GroupLabel id="shown-profile-label">{m.profile_shown()}</Sidebar.GroupLabel>
@@ -613,12 +489,7 @@
 							{@render links(pages)}
 						</Sidebar.Group>
 					{/if}
-					{#if admin.length}
-						<Sidebar.Group>
-							<Sidebar.GroupLabel>{m.nav_admin()}</Sidebar.GroupLabel>
-							{@render links(admin)}
-						</Sidebar.Group>
-					{:else if !ADMIN && isAdmin}
+					{#if canManage}
 						<!-- The pages' management: a dialog over the page, never a screen of its own. -->
 						<Sidebar.Group>
 							<Sidebar.GroupLabel>{m.nav_manage()}</Sidebar.GroupLabel>
@@ -661,16 +532,10 @@
 				<Separator orientation="vertical" class="mr-2 data-[orientation=vertical]:h-4" />
 				<Breadcrumb.Root>
 					<Breadcrumb.List>
-						<Breadcrumb.Item class="hidden md:block">{ADMIN ? m.nav_admin() : inAdmin ? m.nav_manage() : m.nav_house()}</Breadcrumb.Item>
+						<Breadcrumb.Item class="hidden md:block">{m.nav_house()}</Breadcrumb.Item>
 						{#if current}
 							<Breadcrumb.Separator class="hidden md:block" />
-							{#if sub}
-								<Breadcrumb.Item><Breadcrumb.Link href={current.href}>{current.label()}</Breadcrumb.Link></Breadcrumb.Item>
-								<Breadcrumb.Separator />
-								<Breadcrumb.Item><Breadcrumb.Page>{sub.label()}</Breadcrumb.Page></Breadcrumb.Item>
-							{:else}
-								<Breadcrumb.Item><Breadcrumb.Page>{current.label()}</Breadcrumb.Page></Breadcrumb.Item>
-							{/if}
+							<Breadcrumb.Item><Breadcrumb.Page>{current.label()}</Breadcrumb.Page></Breadcrumb.Item>
 						{/if}
 					</Breadcrumb.List>
 				</Breadcrumb.Root>
@@ -705,7 +570,6 @@
 						<Alert.Root><Alert.Description>{m.theme_refused({ detail: `${id}: ${detail}` })}</Alert.Description></Alert.Root>
 					{/each}
 				</div>
-				<!-- The admin's phone: requests to validate with Face ID, above everything. -->
 				<UpdateNotice />
 				<!-- Said at each switch of the home page's content (never at start). -->
 				<p role="status" class="sr-only">{situation.announce}</p>
@@ -717,35 +581,14 @@
 						<p class="text-neutral-400"><time datetime={clock.toISOString()}>{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time></p>
 					</section>
 				{/if}
-				{#if !ADMIN && isAdmin}<PagesPlan /><NewPage />{/if}
-				{#if ADMIN}<AdminSessionWatch />{/if}
-				{#if !ADMIN}<BioNotice /><Validations />{/if}
-				{#if ADMIN && enrolling}
-					<Enroll />
-				{:else if gated && path !== '/login' && !app.connected}
-					{@render connecting()}
-				{:else if gated && path !== '/login'}
-					<Empty.Root>
-						<Empty.Header>
-							<Empty.Media variant="icon"><LockIcon /></Empty.Media>
-							<Empty.Title><h1 class="text-2xl font-bold">{m.admin_only_heading()}</h1></Empty.Title>
-							<Empty.Description>{m.admin_only_text()}</Empty.Description>
-						</Empty.Header>
-						<Empty.Content>
-							{#if signedIn}
-								<Button onclick={leave}>{m.sign_out()}</Button>
-							{:else}
-								<Button href="/login">{m.sign_in()}</Button>
-							{/if}
-						</Empty.Content>
-					</Empty.Root>
-				{:else}
-					{@render children()}
-				{/if}
+				{#if canManage}<PagesPlan /><NewPage />{/if}
+				<BioNotice />
+				<!-- The admin's phone: requests to validate with Face ID. -->
+				<Validations />
+				{@render children()}
 			</main>
-			{#if !app.fullscreen}<BottomBar pages={ADMIN ? admin : pages} {path} />{/if}
+			{#if !app.fullscreen}<BottomBar {pages} {path} />{/if}
 		</Sidebar.Inset>
 	</Sidebar.Provider>
 	<DisplayOptions bind:open={displayOpen} />
-	{#if ADMIN}<OrderDialog />{/if}
 {/if}

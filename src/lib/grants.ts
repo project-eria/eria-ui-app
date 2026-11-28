@@ -20,7 +20,6 @@ export function parseGrant(g: string): ParsedGrant | null {
 	return { scope, selector, op: op as ParsedGrant['op'] };
 }
 
-export const grantOps = ['read', 'write', 'invoke', '*'] as const;
 export const opLabel = (op: string) =>
 	(<Record<string, () => string>>{ read: m.grant_op_read, write: m.grant_op_write, invoke: m.grant_op_invoke, '*': m.grant_op_all })[op]?.() ?? op;
 
@@ -36,17 +35,6 @@ export function grantLabel(g: string, things: ThingRights[] = []): string {
 export function splitKey(key: string) {
 	const parts = key.split('/');
 	return { kind: parts[0], name: parts.slice(1, -1).join('/'), op: parts[parts.length - 1] };
-}
-
-/** "property/on/write" → "modifier". */
-export function functionVerb(key: string) {
-	const { kind, op } = splitKey(key);
-	return (<Record<string, () => string>>{ read: kind === 'event' ? m.rights_op_event : m.rights_op_read, write: m.rights_op_write, invoke: m.rights_op_invoke })[op]?.() ?? op;
-}
-
-/** "property/on/write" → "on · modifier". */
-export function functionLabel(key: string) {
-	return `${splitKey(key).name} · ${functionVerb(key)}`;
 }
 
 const ruleOf = (t: ThingRights, key: string): Rule | undefined => t.effective?.[key] ?? t.rules[key] ?? t.defaults[key];

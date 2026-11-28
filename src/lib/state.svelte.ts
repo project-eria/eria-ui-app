@@ -6,7 +6,6 @@ import { setWidgetOptions } from '../widgets';
 import { applyAspect, aspects as baseAspects } from './themes';
 import { applyThemeAspect, importTheme, type ThemeManifest } from './theme';
 import { loadNotices } from './notices.svelte.ts';
-import { ADMIN } from './mode.ts';
 
 export const app = $state({
 	/** undefined: not known yet; null: nobody signed in. */
@@ -15,13 +14,8 @@ export const app = $state({
 	server: undefined as string | null | undefined,
 	/** Servers found on the LAN. */
 	servers: [] as Found[],
-	/** Servers added on this terminal, one of them in use (NETWORK-PLAN §3.6);
-	 * in eria-ui-admin, coordinators, with the server found from each. */
+	/** Servers added on this terminal, one of them in use (NETWORK-PLAN §3.6). */
 	saved: [] as SavedServer[],
-	/** eria-ui-admin: coordinators found on the LAN, on every ERIA network. */
-	coordinators: [] as Found[],
-	/** eria-ui-admin: choosing another coordinator (the wizard is open). */
-	choosing: false,
 	services: [] as Service[],
 	/** Every page (PLAN §5.000: the same on every terminal). */
 	pages: [] as Page[],
@@ -52,13 +46,7 @@ export const app = $state({
 	refused: null as number | null,
 	/** This terminal with auth: none (enter a code), pending (the admin
 	 * confirms), enrolled; undefined until the Rust side knows. */
-	enrollment: undefined as EnrollmentState | undefined,
-	/** eria-ui-admin: the admin session is open (passphrase + YubiKey). */
-	admin: false,
-	/** eria-ui-admin: why the admin session just ended (idle, max), until read. */
-	adminEnded: '' as string,
-	/** Last gesture of the person here (ms), for the admin session's warning. */
-	lastGesture: Date.now()
+	enrollment: undefined as EnrollmentState | undefined
 });
 
 /** Who may manage the pages: the parents (level ≤ 1, AUTH-DESIGN §3.6). */
@@ -124,11 +112,6 @@ export async function loadServices() {
 	}
 }
 
-// The admin session ended: the screens give way to the sign-in.
-client.onAdminClosed = (reason) => {
-	app.admin = false;
-	if (reason === 'idle' || reason === 'max') app.adminEnded = reason;
-};
 client.onProfile = (profile) => {
 	const changed = profile?.id !== app.me?.id || profile?.level !== app.me?.level;
 	app.me = profile;
@@ -138,15 +121,14 @@ client.onProfile = (profile) => {
 client.onThingsChanged = loadServices;
 client.onEnrollment = (state) => (app.enrollment = state);
 
-// A gesture keeps the session open, the admin session too (AUTH-DESIGN
-// §3.2); the client sends at most one every 20 s. Polling never counts.
+// A gesture keeps the session open (AUTH-DESIGN §3.2); the client sends at
+// most one every 20 s. Polling never counts.
 if (typeof document !== 'undefined')
 	for (const type of ['pointerdown', 'keydown'])
 		document.addEventListener(
 			type,
 			() => {
-				app.lastGesture = Date.now();
-				if (app.me || app.admin) client.gesture();
+				if (app.me) client.gesture();
 			},
 			{ passive: true, capture: true }
 		);
@@ -186,7 +168,6 @@ client.onServers = (servers) => {
 let autoChoice = true;
 
 async function autoChoose() {
-	if (ADMIN) return; // eria-ui-admin connects to coordinators, not to the servers found
 	if (!autoChoice || app.server !== null || app.servers.length !== 1) return;
 	autoChoice = false;
 	await chooseServer(app.servers[0].url, proposedName(app.servers[0])).catch(() => {}); // refused: the screen stays
@@ -198,7 +179,6 @@ export const previous = $state({ server: null as string | null });
 /** Back to the choice screen, without choosing for the person anymore. */
 export function changeServer() {
 	autoChoice = false;
-	if (ADMIN) return void (app.choosing = true); // the coordinator in use stays until another is chosen
 	previous.server = app.server ?? null;
 	app.server = null;
 	app.refused = null;
@@ -206,7 +186,6 @@ export function changeServer() {
 
 /** Leaves the choice screen for the server in use before. */
 export function cancelServerChange() {
-	if (ADMIN) return void (app.choosing = false);
 	app.server = previous.server;
 	previous.server = null;
 }
@@ -272,15 +251,11 @@ export async function loadSaved() {
 }
 
 export async function start() {
-	await loadSaved(); // first: eria-ui-admin's choice screen depends on it
+	await loadSaved();
 	app.server = await client.server();
 	app.servers = await client.servers();
 	await autoChoose();
 	await showCached();
-	if (ADMIN) {
-		app.admin = await client.adminSession().catch(() => false);
-		void locate();
-	}
 }
 
 /** Shows the local copy of the server in use until it answers. */
@@ -313,47 +288,13 @@ export async function chooseServer(url: string, name?: string, color?: string) {
  * the new one's local copy shows until it answers. */
 export async function switchServer(id: string) {
 	await client.useServer(id);
-	Object.assign(app, { me: undefined, services: [], pages: [], homePage: '', terminal: null, themeErrors: {}, loading: true, refused: null, choosing: false, enrollment: undefined, admin: false });
+	Object.assign(app, { me: undefined, services: [], pages: [], homePage: '', terminal: null, themeErrors: {}, loading: true, refused: null, enrollment: undefined });
 	await loadSaved();
 	app.server = currentServer()?.url || null;
 	await showCached();
-	if (ADMIN) void locate();
 }
-
-// --- eria-ui-admin: coordinators, and the eria-ui-server found from each ---
-
-/** Looks for the coordinators on the LAN (a few seconds). */
-export async function findCoordinators() {
-	const found = await client.findCoordinators();
-	app.coordinators = found.map((f) => ({ name: f.node ?? new URL(f.url).hostname, url: f.url, network: f.network }));
-}
-
-/** Uses a coordinator: the saved one with this address, else a new one. */
-export async function chooseCoordinator(url: string, name: string, color: string) {
-	const known = app.saved.find((s) => s.coordinatorUrl === url.replace(/\/+$/, ''));
-	const id = known?.id ?? (await client.addCoordinator(url, name, color)).id; // rejects with the reason when unusable
-	await switchServer(id);
-}
-
-/** Finds the server of the coordinator in use and connects to it. */
-export async function locate() {
-	if (!currentServer()) return;
-	const url = await client.locateServer().catch(() => null);
-	if (url && url !== app.server) app.server = url;
-}
-
-// A server not found yet, or gone: look again now and then.
-if (ADMIN)
-	setInterval(() => {
-		if (!app.connected) void locate();
-	}, 10_000);
 
 export async function signOut() {
-	if (ADMIN) {
-		await client.adminClose().catch(() => {});
-		app.admin = false;
-		return;
-	}
 	await client.logout().catch(() => {});
 	app.me = null;
 }

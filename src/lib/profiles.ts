@@ -12,16 +12,6 @@ export const formatName = (format: ProfileFormat | string): string =>
 		tv: m.format_tv
 	})[format]?.() ?? format;
 
-/** A sentence telling what each format is for (the new profile form). */
-export const formatHelp = (format: ProfileFormat): string =>
-	({
-		desktop: m.format_desktop_help,
-		phone: m.format_phone_help,
-		tablet: m.format_tablet_help,
-		'wall-tablet': m.format_wall_tablet_help,
-		tv: m.format_tv_help
-	})[format]();
-
 /** CSS size of the frame of a fixed format, desktop: none (it fits the window).
  * ponytail: one size per format; a profile per device model if they differ much. */
 export const frameSize = (format: ProfileFormat | string): { width: number; height: number } | null =>

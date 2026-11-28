@@ -112,7 +112,6 @@ export interface TerminalProfile {
 
 export type TerminalRole = 'personal' | 'room' | 'shared' | 'task';
 
-
 /** What the app shows (pushed by the server): every page, and the checked
  * themes they use. */
 export interface Resources {
@@ -144,27 +143,13 @@ export interface Terminal {
 	aspect?: string;
 }
 
-/** A terminal record in auth (eria-ui-admin, AUTH-DESIGN §1.2, §2.5). */
+/** A terminal record in auth (AUTH-DESIGN §1.2, §2.5). */
 /** A requirement (AUTH-DESIGN §2.4): level per locality (local, remote,
  * outside; 0 = nobody) and, for a write or invoke, when a confirmation is
  * needed. */
 export interface Rule {
 	l: [number, number, number];
 	c?: 'never' | 'outside' | 'remote' | 'always';
-}
-
-/** A Thing as auth sees it: its functions, defaults, the admin's rules, the
- * overrides of the states, and the table it gets now. */
-/** An app key registered by the coordinator (auth GET /v1/apps, AUTH-DESIGN §1.3). */
-export interface AppRecord {
-	id: string;
-	app: string;
-	node: string; // an ESP32 is registered under its own name: node === app
-	kid: string; // "" once cut
-	registered: number;
-	lastToken: number; // 0: never asked for one
-	things: number; // Things whose description it signed
-	grants: string[]; // on the Things of other apps, accepted at its deployment (step 4)
 }
 
 /** A journal line as auth keeps it (AUTH-DESIGN §4.5). */
@@ -180,22 +165,6 @@ export interface JournalLine {
 	jti?: string;
 	detail?: string;
 	keep: number; // days: 30 or 365
-}
-
-/** A grant the admin gave a person (AUTH-DESIGN §2.6, step 4c). */
-export interface PersonGrant {
-	profile: number;
-	grant: string; // <thing|room>:<selector>:<read|write|invoke|*>
-	expires: number; // unix, 0: never
-	added: number;
-	confirmable: boolean; // covers a confirmable command today: 90 days at most
-}
-
-/** An eria-core model (LightBasic…): the default rules of its functions on its Things (AUTH-DESIGN §2.4, models). */
-export interface ModelRights {
-	id: string;
-	things: string[]; // its adopted Things
-	functions: { key: string; rule: Rule | null }[]; // rule: the admin's, null = not set, closed
 }
 
 export interface ThingRights {
@@ -228,44 +197,6 @@ export interface GroupRights {
 	pending: string[]; // new in a group set, without its rule until accepted
 }
 
-export interface Simulation {
-	allow: boolean;
-	step: number;
-	reason: string;
-	level: number;
-	/** The grant that allowed it, and the step it ends at without it. */
-	grant?: string;
-	withoutStep?: number;
-	/** Past the place step: where from (local, remote, outside), and the
-	 * level the function asks there (0: nobody). */
-	place?: 'local' | 'remote' | 'outside';
-	need: number;
-}
-
-export interface TerminalRecord {
-	id: string;
-	name: string;
-	/** fixed (screen in a room), phone (personal) or computer. */
-	type: 'fixed' | 'phone' | 'computer';
-	/** Room of a fixed screen ("" for the others). */
-	zone?: string;
-	/** Level floor 1-9: the terminal never gives more than this. */
-	floor: number;
-	roomOnly: boolean;
-	/** Owner profile of a phone (0: none). */
-	owner?: number;
-	status: 'new' | 'pending' | 'active' | 'blocked';
-	/** When the code was typed (unix seconds). */
-	enrolled?: number;
-	/** The app and system that typed it, as they said: shown, never trusted. */
-	device?: string;
-	/** A phone whose Face ID validates the admin's requests. */
-	validator?: boolean;
-	lastSeen?: number;
-	/** A new bio key after a biometric change, waiting for the admin (AUTH-DESIGN §1.2). */
-	bioPending?: { since: number; print: string; kid: string; key: string };
-}
-
 /** This phone's bio key as auth knows it: active, pending (the admin
  * confirms it), refused, or none (no biometry). print: 8 hex characters the
  * admin compares. */
@@ -295,17 +226,6 @@ export interface Validation {
 	verb?: string;
 	facts?: string;
 }
-
-/** An open enrollment request, as the admin sees it: no code, they type it. */
-export interface PendingRequest {
-	id: string;
-	device?: string;
-	created: number;
-	expires: number;
-}
-
-/** The terminal settings the admin gives when enrolling a new one. */
-export type TerminalSettings = Omit<TerminalRecord, 'id' | 'status' | 'enrolled' | 'device' | 'lastSeen'>;
 
 /** Enrollment of this terminal: none (ask), pending (its code waits for the
  * admin), expired (ask again), enrolled. */
@@ -379,15 +299,6 @@ export interface SavedServer {
 	color: string;
 	/** The server in use. */
 	current: boolean;
-	/** eria-ui-admin: the coordinator this entry stands for (`url`: its server, "" until found). */
-	coordinatorUrl?: string | null;
-}
-
-/** eria-ui-admin: a coordinator found on the LAN, on any ERIA network. */
-export interface FoundCoordinator {
-	url: string;
-	node: string | null;
-	network: string | null;
 }
 
 /** How the client reaches the Rust side (replaced in tests). */
@@ -400,18 +311,6 @@ const tauri: Transport = {
 	call: (command, args) => invoke(command, args),
 	on: (event, handler) => void listen(event, (e) => handler(e.payload as never))
 };
-
-/** A Thing as the explorer lists it. */
-export interface ThingInfo {
-	id: string;
-	title: string;
-	url: string;
-	/** Machine announcing it over mDNS; absent when added by address. */
-	node?: string;
-	online: boolean;
-	hidden: boolean;
-	manual: boolean;
-}
 
 const key = (thing: string, property: string) => `${thing}\n${property}`;
 
@@ -471,9 +370,6 @@ export class EriaClient {
 	onTerminal: (terminal: Terminal) => void = () => {};
 	/** A version of the app checked and ready to install (AUTH-DESIGN §3.4). */
 	onUpdate: (version: string) => void = () => {};
-	/** eria-ui-admin: the admin session ended (auth closed it, or signed out). */
-	/** The admin session ended: signed-out, idle (5 min without a gesture) or max (2 h). */
-	onAdminClosed: (reason: string) => void = () => {};
 	/** The version ready to install, once checked; none on a phone. */
 	updateReady(): Promise<string | null> {
 		return this.transport.call('update_ready');
@@ -493,8 +389,6 @@ export class EriaClient {
 	onOutside: (outside: boolean) => void = () => {};
 	/** Whether this terminal is enrolled with auth. */
 	onEnrollment: (state: EnrollmentState) => void = () => {};
-	/** The YubiKey took the PIN and blinks: touch it now. */
-	onYubikeyTouch: () => void = () => {};
 
 	constructor(private transport: Transport = tauri) {}
 
@@ -515,10 +409,8 @@ export class EriaClient {
 			on<number>('eria://refused', (status) => this.onRefused(status));
 			on<Resources>('eria://resources', (resources) => this.onResources(resources));
 			on<EnrollmentState>('eria://enrollment', (state) => this.onEnrollment(state));
-			on<string>('eria://yubikey', () => this.onYubikeyTouch());
 			on<Profile | null>('eria://profile', (profile) => this.onProfile(profile));
 			on<string>('eria://update', (version) => this.onUpdate(version));
-			on<string>('eria://admin', (reason) => this.onAdminClosed(reason));
 		}
 		const [cached, connected, enrollment] = await Promise.all([
 			this.transport.call<Cached>('cached'),
@@ -544,17 +436,6 @@ export class EriaClient {
 	/** The servers added on this terminal. */
 	savedServers(): Promise<SavedServer[]> {
 		return this.transport.call('saved_servers');
-	}
-	/** Adds a server without leaving the one in use. */
-	addServer(url: string, name: string, color: string): Promise<SavedServer> {
-		return this.transport.call('add_server', { url, name, color });
-	}
-	async editServer(id: string, name: string, color: string) {
-		await this.transport.call('edit_server', { id, name, color });
-	}
-	/** Never the server in use. */
-	async removeServer(id: string) {
-		await this.transport.call('remove_server', { id });
 	}
 	/** Switches to a saved server: its session and local copy come back. */
 	async useServer(id: string) {
@@ -648,25 +529,6 @@ export class EriaClient {
 	async validateAdmin(request: string) {
 		await this.transport.call('validate_admin', { request });
 	}
-	/** eria-ui-admin: whether the phone validated the request; the session is then open. */
-	adminSessionReady(request: string): Promise<boolean> {
-		return this.transport.call('admin_session_ready', { request });
-	}
-	/** Makes a phone a validator of the admin's requests; the YubiKey signs it. */
-	async setValidator(terminal: string, pin: string) {
-		await this.transport.call('admin_set_validator', { terminal, pin });
-	}
-	/** Confirms a phone's new bio key; the admin's own phone needs the YubiKey (pin). */
-	async confirmBio(terminal: string, pin?: string) {
-		if (pin === undefined) await this.adminCall('POST', `/v1/terminals/${terminal}/bio`, {});
-		else await this.transport.call('admin_confirm_bio', { terminal, pin });
-	}
-	async refuseBio(terminal: string) {
-		await this.adminCall('DELETE', `/v1/terminals/${terminal}/bio`);
-	}
-	async removeValidator(terminal: string) {
-		await this.adminCall('DELETE', `/v1/terminals/${terminal}/validator`);
-	}
 
 	signInProfiles(): Promise<Profile[]> {
 		return this.transport.call('sign_in_names');
@@ -683,14 +545,6 @@ export class EriaClient {
 	async logout() {
 		await this.transport.call('logout');
 	}
-	/** « Rester connecté »: the admin session is renewed at once. */
-	adminKeepAlive(): Promise<void> {
-		return this.transport.call('admin_keep_alive');
-	}
-	/** Seconds since the admin session opened (2 h at most), null without one. */
-	adminOpened(): Promise<number | null> {
-		return this.transport.call('admin_opened');
-	}
 	#lastGesture = 0;
 	/** A gesture keeps the session open (sent at most every 20 s). */
 	gesture() {
@@ -700,178 +554,10 @@ export class EriaClient {
 		void this.transport.call('gesture').catch(() => {});
 	}
 
-	// eria-ui-admin: the admin session (passphrase, then the YubiKey) and
-	// auth's administration, reached with the admin token kept on the Rust side.
-	/** The level 0 passphrase; answers the request the YubiKey must sign. */
-	adminOpen(passphrase: string): Promise<{ request: string; terminal: string }> {
-		return this.transport.call('admin_open', { passphrase });
-	}
-	/** The YubiKey signs (PIV PIN, then touch); the admin session opens. */
-	async adminValidate(request: string, pin: string) {
-		await this.transport.call('admin_validate', { request, pin });
-	}
-	adminSession(): Promise<boolean> {
-		return this.transport.call('admin_session');
-	}
-	async adminClose() {
-		await this.transport.call('admin_close');
-	}
-	adminCall<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
-		return this.transport.call('admin_call', { method, path, body: body ?? null });
-	}
-	/** The first admin of a house: the code of `eria-auth bootstrap`. */
-	async bootstrap(code: string, passphrase: string, yubikey: string, computer: string) {
-		await this.transport.call('bootstrap', { code, passphrase, yubikey, computer });
-	}
-	/** The YubiKey's public key (PEM, ykman piv keys export 9c) on this computer. */
-	async setYubikey(pem: string) {
-		await this.transport.call('set_yubikey', { pem });
-	}
-
-	/** Profile management (admin session). */
-	profiles(): Promise<Profile[]> {
-		return this.adminCall('GET', '/v1/profiles');
-	}
-	/** Level 0 takes a passphrase, the other levels a 4-digit PIN. */
-	createProfile(p: { name: string; level: number; secret: string }): Promise<Profile> {
-		return this.adminCall('POST', '/v1/profiles', p);
-	}
-	async updateProfile(id: number, changes: { name?: string; level?: number; secret?: string }) {
-		await this.adminCall('PATCH', `/v1/profiles/${id}`, changes);
-	}
-	async deleteProfile(id: number) {
-		await this.adminCall('DELETE', `/v1/profiles/${id}`);
-	}
-
-	/** Rights per Thing (admin session, AUTH-DESIGN §2.4, §2.5). */
-	thingRights(): Promise<ThingRights[]> {
-		return this.adminCall('GET', '/v1/things');
-	}
-	async adoptThing(id: string) {
-		await this.adminCall('POST', `/v1/things/${encodeURIComponent(id)}/adopt`);
-	}
-	async forgetThingRights(id: string) {
-		await this.adminCall('DELETE', `/v1/things/${encodeURIComponent(id)}`);
-	}
-	async setZones(id: string, zones: string[]) {
-		await this.adminCall('PUT', `/v1/things/${encodeURIComponent(id)}/zones`, zones);
-	}
-	/** How long a set point of the Thing waits for the real state, in seconds (0 = default). */
-	async setSetpointTimeout(id: string, seconds: number) {
-		await this.adminCall('PUT', `/v1/things/${encodeURIComponent(id)}/setpoint-timeout`, seconds);
-	}
-	/** The admin's rule of a function, or the override of a state; null: back to the default. */
-	async setRule(id: string, key: string, rule: Rule | null, state = '') {
-		await this.adminCall('PUT', `/v1/things/${encodeURIComponent(id)}/rules`, { state, key, rule });
-	}
-	/** A group's rule, written on every member; null: function by function. */
-	async setGroupRule(id: string, group: string, rule: Rule | null) {
-		await this.adminCall('PUT', `/v1/things/${encodeURIComponent(id)}/groups/${encodeURIComponent(group)}`, rule ? { rule } : { individual: true });
-	}
-	/** A function new in a group set: accepted (it gets the group's rule) or left without a right. */
-	async settlePending(id: string, group: string, key: string, accept: boolean) {
-		await this.adminCall('POST', `/v1/things/${encodeURIComponent(id)}/groups/${encodeURIComponent(group)}/pending`, { key, accept });
-	}
-	/** The models and the rules of their functions. */
-	models(): Promise<ModelRights[]> {
-		return this.adminCall('GET', '/v1/models');
-	}
-	/** A model's rule for one of its functions; null: back to ERIA's. */
-	async setModelRule(model: string, key: string, rule: Rule | null) {
-		await this.adminCall('PUT', `/v1/models/${encodeURIComponent(model)}/rules`, { key, rule });
-	}
-	/** The Things of a model drop their own rules on its functions; gives how many went. */
-	async followModel(model: string): Promise<number> {
-		return (await this.adminCall<{ removed: number }>('POST', `/v1/models/${encodeURIComponent(model)}/follow`)).removed;
-	}
-	/** The grants of every profile. */
-	grants(): Promise<PersonGrant[]> {
-		return this.adminCall('GET', '/v1/grants');
-	}
-	/** Gives a profile a grant, or renews it; expires 0: never (90 days at most on a confirmable command). */
-	addGrant(profile: number, grant: string, expires = 0): Promise<PersonGrant> {
-		return this.adminCall('POST', `/v1/profiles/${profile}/grants`, { grant, expires });
-	}
-	/** Takes a grant back: the person's tokens fall, the next ones come without it. */
-	async removeGrant(profile: number, grant: string) {
-		await this.adminCall('DELETE', `/v1/profiles/${profile}/grants/${encodeURIComponent(grant)}`);
-	}
-	/** What a Thing would decide for this terminal and profile (0: signed out), or for an app. */
-	simulate(q: { app?: string; terminal: string; profile: number; out: boolean; thing: string; key: string }): Promise<Simulation> {
-		return this.adminCall('POST', '/v1/simulate', q);
-	}
-
-	/** The journal's lines from `from` to `to` (unix seconds, two days at most): the reading is journaled. */
-	journal(from: number, to: number): Promise<JournalLine[]> {
-		return this.adminCall('GET', `/v1/journal?from=${Math.floor(from)}&to=${Math.floor(to)}`);
-	}
-	/** The lines of one session: its opening, its tokens' uses and refusals, its closing. */
-	journalSession(session: string): Promise<JournalLine[]> {
-		return this.adminCall('GET', `/v1/journal?session=${encodeURIComponent(session)}`);
-	}
-
-	/** The apps and devices with a key, and when each eria-ui-server last got its token. */
-	apps(): Promise<AppRecord[]> {
-		return this.adminCall('GET', '/v1/apps');
-	}
-	relayTokens(): Promise<{ interieur: number; exterieur: number }> {
-		return this.adminCall('GET', '/v1/apps/servers');
-	}
-	/** Cuts an app off: its key goes, its tokens fall. */
-	async retireApp(id: string) {
-		await this.adminCall('POST', `/v1/apps/${encodeURIComponent(id)}/retire`);
-	}
-	/** Frees the Things of a cut app: the next app to sign their description takes them. */
-	async releaseApp(id: string): Promise<number> {
-		return (await this.adminCall<{ released: number }>('POST', `/v1/apps/${encodeURIComponent(id)}/release`)).released;
-	}
-
-	/** Terminal records (admin session). */
-	terminalRecords(): Promise<TerminalRecord[]> {
-		return this.adminCall('GET', '/v1/terminals');
-	}
-	/** The open enrollment requests of terminals. */
-	enrollmentRequests(): Promise<PendingRequest[]> {
-		return this.adminCall('GET', '/v1/requests');
-	}
-	/** Binds a request once its code is typed: a new terminal, or an existing one enrolled again. */
-	enroll(request: string, code: string, target: { terminal: TerminalSettings } | { existing: string }): Promise<TerminalRecord> {
-		return this.adminCall('POST', `/v1/requests/${request}/enroll`, { code, ...target });
-	}
-	async updateTerminal(id: string, t: Omit<TerminalRecord, 'id' | 'type' | 'status' | 'enrolled' | 'device' | 'lastSeen'>) {
-		await this.adminCall('PATCH', `/v1/terminals/${id}`, t);
-	}
-	async terminalOp(id: string, op: 'block' | 'unblock' | 'reset-counter') {
-		await this.adminCall('POST', `/v1/terminals/${id}/${op}`);
-	}
-	async deleteTerminal(id: string) {
-		await this.adminCall('DELETE', `/v1/terminals/${id}`);
-	}
-	/** Revokes every terminal but this computer; the YubiKey signs it. */
-	revokeAll(pin: string): Promise<{ revoked: number }> {
-		return this.transport.call('admin_revoke_all', { pin });
-	}
-	/** Screen size ("" = detected) and start page of a terminal. */
-	async setScreen(id: string, screen: string, homePage: string, terminalProfile = '', aspect = '') {
-		await this.adminCall('PATCH', `/v1/terminals/${id}/screen`, { screen, homePage, terminalProfile, aspect });
-	}
-	/** Screen, start page and profile of every terminal (auth's configuration). */
-	async screens(): Promise<Terminal[]> {
-		return (await this.screenConfig()).terminals;
-	}
-	/** The terminals as above, and the terminal profiles to give them. */
-	async screenConfig(): Promise<{ terminals: Terminal[]; terminalProfiles: TerminalProfile[] }> {
-		const c = await this.adminCall<{ terminals: Parameters<typeof toTerminal>[0][]; terminalProfiles?: TerminalProfile[] }>('GET', '/v1/config');
-		return { terminals: c.terminals.map(toTerminal), terminalProfiles: c.terminalProfiles ?? [] };
-	}
 
 	/** One page: shared, or the profile's own. */
 	page(id: string): Promise<Page> {
 		return this.#request('page', { value: id });
-	}
-	/** Every page. */
-	pages(): Promise<Page[]> {
-		return this.#request('pages');
 	}
 	/** Creates (no id) or updates a page; rejects when it changed meanwhile. */
 	/** Creates (no id) or updates a page (level 0); theme, aspect and layout stay as created. */
@@ -882,111 +568,10 @@ export class EriaClient {
 	saveTerminalProfile(profile: TerminalProfile): Promise<TerminalProfile> {
 		return this.#request('saveTerminalProfile', { value: profile });
 	}
-	/** ERIA Admin: creates (no id) or renames a terminal profile. */
-	adminSaveTerminalProfile(profile: Omit<TerminalProfile, 'id' | 'homePage'> & { id?: string; homePage?: string }): Promise<TerminalProfile> {
-		return this.adminCall('POST', '/v1/terminal-profiles', profile);
-	}
-	/** ERIA Admin: deletes a terminal profile and its pages. */
-	async deleteTerminalProfile(id: string) {
-		await this.adminCall('DELETE', `/v1/terminal-profiles/${id}`);
-	}
 	async deletePage(id: string) {
 		await this.#request('deletePage', { value: id });
 	}
 
-	/** Every Thing the server knows, hidden ones included (level 0). */
-	things(): Promise<ThingInfo[]> {
-		return this.#request('things');
-	}
-	/** A Thing's Thing Description as received (level 0). */
-	td(thing: string): Promise<Record<string, unknown>> {
-		return this.#request('td', { thing });
-	}
-	/** Adds a Thing by its TD address or host (level 0). */
-	addThing(address: string): Promise<{ id: string; url: string }> {
-		return this.#request('addThing', { value: address });
-	}
-	async forgetThing(thing: string) {
-		await this.#request('forgetThing', { thing });
-	}
-
-	// The eria-coordinator coordinator, reached directly by the Rust side on the LAN,
-	// never through eria-ui-server (eria-ui-admin).
-	/** Where the coordinator is: found over mDNS, or the address typed (url null: not found). */
-	coordinatorInfo(): Promise<{ url: string | null; typed: boolean }> {
-		return this.transport.call('coordinator_info');
-	}
-	coordinatorRead(name: string): Promise<unknown> {
-		return this.transport.call('coordinator_read', { name });
-	}
-	/** Invokes a coordinator action with the admin token (Rust side). An order
-	 * answers {order}: it runs once validated, `coordinatorValidate` or `coordinatorPhone`. */
-	coordinatorAction(name: string, value: Record<string, unknown> = {}): Promise<unknown> {
-		return this.transport.call('coordinator_action', { name, value });
-	}
-	/** Signs an order with the YubiKey (PIN, then touch): the coordinator runs it. */
-	coordinatorValidate(id: string, pin: string): Promise<unknown> {
-		return this.transport.call('coordinator_validate', { id, pin });
-	}
-	/** Whether the admin's phone signed the order: the coordinator's result once
-	 * it ran, null while it waits. */
-	coordinatorPhone(id: string, phone: string): Promise<unknown> {
-		return this.transport.call('coordinator_phone', { id, phone });
-	}
-	/** Gives up an order. */
-	async coordinatorForget(id: string) {
-		await this.transport.call('coordinator_forget', { id });
-	}
-	/** The coordinator's address when mDNS can't find it (empty = search again). */
-	async setCoordinatorUrl(url: string) {
-		await this.transport.call('set_coordinator_url', { url });
-	}
-	// eria-ui-admin's Devices, straight from the LAN (Rust side), not the server.
-	/** The Things of the coordinator's network, announced or added by hand (a few seconds). */
-	async adminThings(): Promise<ThingInfo[]> {
-		const list = await this.transport.call<(Omit<ThingInfo, 'hidden' | 'node'> & { node: string | null })[]>('admin_things');
-		return list.map((t) => ({ ...t, node: t.node ?? undefined, hidden: false }));
-	}
-	adminTd(url: string): Promise<Record<string, unknown>> {
-		return this.transport.call('admin_td', { url });
-	}
-	/** Adds a Thing by its TD's address or host; answers the TD's address. */
-	adminAddThing(address: string): Promise<string> {
-		return this.transport.call('admin_add_thing', { address });
-	}
-	async adminForgetThing(url: string) {
-		await this.transport.call('admin_forget_thing', { url });
-	}
-	/** A read (GET), write (PUT) or action (POST) at an address of a TD's forms. */
-	thingCall(method: 'GET' | 'PUT' | 'POST', url: string, body?: unknown): Promise<unknown> {
-		return this.transport.call('thing_call', { method, url, body: body ?? null });
-	}
-	/** The coordinators on the LAN, on every ERIA network (takes a few seconds). */
-	findCoordinators(): Promise<FoundCoordinator[]> {
-		return this.transport.call('find_coordinators');
-	}
-	/** Adds a coordinator without using it; its server is found afterwards. */
-	addCoordinator(url: string, name: string, color: string): Promise<SavedServer> {
-		return this.transport.call('add_coordinator', { url, name, color });
-	}
-	/** Finds the eria-ui-server of the coordinator in use and connects to it (null: not found). */
-	locateServer(): Promise<string | null> {
-		return this.transport.call('locate_server');
-	}
-	/** The eria-ui-server of the coordinator in use, typed when it can't be found. */
-	async setServerUrl(url: string) {
-		await this.transport.call('set_server_url', { url });
-	}
-
-	/** Themes installed on the server (level 0). */
-	themes(): Promise<{ id: string; name: string; version: string; report: boolean; aspects: { id: string; name: string }[]; layouts: string[]; error?: string }[]> {
-		return this.#request('themes');
-	}
-
-	/** The house's start page ("" = the first page by title), level ≤ 1. */
-	async setHomePage(id: string) {
-		await this.#request('setHomePage', { value: id });
-	}
 	/** Type deduced from the screen, shown to the admin as "auto". */
 	async reportType(type: string) {
 		await this.#request('reportType', { value: type });

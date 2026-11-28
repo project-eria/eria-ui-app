@@ -1,6 +1,6 @@
 #!/bin/sh
-# Tauri for iOS (pnpm ios run | dev | build | init). With `pnpm admin`
-# running, prefer `run`: debug build, frontend bundled, no second Vite
+# Tauri for iOS (pnpm ios run | dev | build | init). With another Vite
+# running here, prefer `run`: debug build, frontend bundled, no second Vite
 # rewriting the generated files (paraglide, .svelte-kit) under the first one.
 # iOS builds take Xcode's compilers: the rustup toolchain runs here outside
 # nix-shell, whose C compiler has no iOS SDK.

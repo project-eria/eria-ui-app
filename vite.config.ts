@@ -20,11 +20,11 @@ const build = {
 	commit: (git('rev-parse --short HEAD') || '?') + (git('status --porcelain --untracked-files=no') ? '+' : '')
 };
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
 	plugins: [
 		tailwindcss(),
-		// Static SPA build (build/, build-admin/ for eria-ui-admin), embedded by the Tauri app.
-		sveltekit({ adapter: adapter({ pages: mode === 'admin' ? 'build-admin' : 'build', fallback: 'index.html' }) }),
+		// Static SPA build (build/), embedded by the Tauri app.
+		sveltekit({ adapter: adapter({ fallback: 'index.html' }) }),
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
@@ -43,4 +43,4 @@ export default defineConfig(({ mode }) => ({
 	define: { __BUILD__: JSON.stringify(build) },
 	clearScreen: false,
 	test: { include: ['src/**/*.test.ts'] }
-}));
+});

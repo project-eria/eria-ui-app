@@ -5,23 +5,21 @@ through [eria-ui-server](https://github.com/project-eria/eria-ui-server). Svelte
 widgets in the window, Rust for the network. Design and plan: [PLAN.md](PLAN.md). Themes: [THEMES.md](THEMES.md).
 Accessibility: [REPORT.md](REPORT.md).
 
-The same source builds two apps: **eria-ui-app** (`com.eria.app`: the house's pages, and
-their management by level 0) and **eria-ui-admin** (`com.eria.admin`, `--mode admin`:
-terminals, profiles, devices, orchestrator, catalog, servers; level 0 only, anyone else
-only sees the sign-in). Each has its own data folder, so its own terminal secret and servers.
-eria-ui-admin reaches the eria-coordinator coordinator directly on the LAN (`src-tauri/src/coordinator.rs`),
-never through eria-ui-server.
+The administration (terminals, profiles, devices, orchestrator, catalog) is another app,
+[eria-ui-admin](../eria-ui-admin). What both share on the Rust side (the channel to
+eria-ui-server, auth, identities, servers, discovery) is the crate [eria-ui-core](../eria-ui-core),
+a path dependency: clone it next to this repository.
 
 ## Develop
 
 Needs Rust (stable) and Node + pnpm. The interface runs only inside the Tauri window: the
 Rust side (`src-tauri/`) holds the channel to eria-ui-server, the session token, the
-terminal secret and the local copy; the interface talks to it through commands and events.
+terminal secret and the local copy; the interface talks to it through commands and events. That Rust side is mostly
+eria-ui-core's; `src-tauri/src` adds the themes (theme://) and the updates.
 
 ```sh
 pnpm install
 pnpm tauri dev                     # desktop app; choose the server at first start
-pnpm admin                         # eria-ui-admin (interface alone: pnpm dev:admin, port 1432)
 pnpm check && pnpm test            # interface
 cd src-tauri && cargo test && cargo clippy --all-targets
 ```
@@ -31,14 +29,13 @@ require `https://` (PLAN §10).
 
 A development build keeps its servers, secrets and caches in a `dev` folder of the app's data
 folder (`~/Library/Application Support/com.eria.app/dev` on macOS), apart from the installed
-app's: the installed apps stay on the real house, `pnpm tauri dev` / `pnpm admin` on the test
+app's: the installed app stays on the real house, `pnpm tauri dev` on the test
 houses (eria-dummy, the bench). Only development builds trust the test root anyway.
 
 ## Build
 
 ```sh
 pnpm tauri build                   # desktop bundle (Android: `pnpm tauri android build`, needs the Android SDK)
-pnpm admin:build                   # eria-ui-admin bundle
 ```
 
 On macOS the bundles are signed with the Developer ID: `bundle.macOS.signingIdentity` in
@@ -50,8 +47,8 @@ signature changes at each build, and macOS then blocks the app's local network s
 ## Distribute (AUTH-DESIGN §1.2, §3.4)
 
 Release builds need the update key's public half in `src-tauri/keys/themes.key.pub` and the
-house's roots in `src-tauri/keys/roots.pem` (`eria-coordinator tls-root` on the coordinator); build.rs
-refuses them otherwise.
+house's roots in `eria-ui-core/keys/roots.pem` (`eria-coordinator tls-root` on the coordinator);
+the build scripts refuse them otherwise.
 
 **Computers**: on each computer kind (Mac, Windows, Linux), build and deposit on the coordinator:
 
