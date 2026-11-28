@@ -34,6 +34,7 @@
 	import Notices from '#lib/Notices.svelte';
 	import { applyDisplay } from '#lib/display.svelte.ts';
 	import EyeIcon from '@lucide/svelte/icons/eye';
+	import MenuIcon from '@lucide/svelte/icons/menu';
 	import {
 		app,
 		canEditProfile,
@@ -332,7 +333,7 @@
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>
 			{#snippet child({ props })}
-				<Button {...props} class="fixed right-4 bottom-4 z-10 rounded-full shadow-lg">{m.app_menu()}</Button>
+				<Button {...props} variant="outline" size="icon" class="fixed right-4 bottom-4 z-10 size-11 rounded-full" aria-label={m.app_menu()}><MenuIcon aria-hidden="true" /></Button>
 			{/snippet}
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content side="top" align="end" class="min-w-56">
