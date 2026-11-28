@@ -372,6 +372,33 @@
 						<!-- A theme page has no frame, hence no "Edit" button of its own. -->
 						<DropdownMenu.Item onSelect={() => goto(`/page/${page.params.id}?edit`)}>{m.edit_page()}</DropdownMenu.Item>
 					{/if}
+					{#if canShowProfiles() && profile}
+						<!-- No sidebar over a theme page: the configuration shown is chosen here. -->
+						<DropdownMenu.Sub>
+							<DropdownMenu.SubTrigger>
+								<span class="grid leading-tight">
+									<span>{m.profile_shown()}</span>
+									<span class="text-xs text-muted-foreground">{profile.name}</span>
+								</span>
+							</DropdownMenu.SubTrigger>
+							<DropdownMenu.SubContent class="min-w-64">
+								<DropdownMenu.RadioGroup value={profile.id} onValueChange={(id) => id && showProfile(id)}>
+									{#each PROFILE_FORMATS as format (format)}
+										{@const list = app.terminalProfiles.filter((p) => p.format === format)}
+										{#if list.length}
+											<DropdownMenu.Label class="text-xs text-muted-foreground">{formatName(format)}</DropdownMenu.Label>
+											{#each list as p (p.id)}
+												<DropdownMenu.RadioItem value={p.id} class="gap-2">
+													<span class="break-words">{p.name}</span>
+													{#if p.id === terminalProfile()?.id}<span class="ml-auto rounded-full bg-muted px-2 text-xs">{m.profile_this_terminal()}</span>{/if}
+												</DropdownMenu.RadioItem>
+											{/each}
+										{/if}
+									{/each}
+								</DropdownMenu.RadioGroup>
+							</DropdownMenu.SubContent>
+						</DropdownMenu.Sub>
+					{/if}
 					{#if canManage}
 						<DropdownMenu.Item onSelect={() => (app.newPage = true)}>{m.page_new()}</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => (app.pagesPlan = true)}>{m.nav_screens()}</DropdownMenu.Item>
