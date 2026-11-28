@@ -46,6 +46,7 @@
 		profileOf,
 		PROFILE_FORMATS,
 		shownProfile,
+		showProfile,
 		showAspect,
 		signOut,
 		start,
@@ -102,8 +103,8 @@
 	});
 	/** A parent shows another profile than this terminal's (to make or change it). */
 	const otherProfile = $derived(!!profile && profile.id !== terminalProfile()?.id);
-	function showProfile(id: string) {
-		app.shownProfile = id === terminalProfile()?.id ? '' : id;
+	function show(id: string) {
+		showProfile(id);
 		void goto('/');
 	}
 	// The breadcrumb, and a unique window title per screen (WCAG 2.4.2).
@@ -382,7 +383,7 @@
 								</span>
 							</DropdownMenu.SubTrigger>
 							<DropdownMenu.SubContent class="min-w-64">
-								<DropdownMenu.RadioGroup value={profile.id} onValueChange={(id) => id && showProfile(id)}>
+								<DropdownMenu.RadioGroup value={profile.id} onValueChange={(id) => id && show(id)}>
 									{#each PROFILE_FORMATS as format (format)}
 										{@const list = app.terminalProfiles.filter((p) => p.format === format)}
 										{#if list.length}
@@ -488,7 +489,7 @@
 									{/snippet}
 								</DropdownMenu.Trigger>
 								<DropdownMenu.Content align="start" class="min-w-72">
-									<DropdownMenu.RadioGroup value={profile.id} onValueChange={(id) => id && showProfile(id)}>
+									<DropdownMenu.RadioGroup value={profile.id} onValueChange={(id) => id && show(id)}>
 										{#each PROFILE_FORMATS as format (format)}
 											{@const list = app.terminalProfiles.filter((p) => p.format === format)}
 											{#if list.length}
@@ -505,7 +506,7 @@
 									</DropdownMenu.Content>
 							</DropdownMenu.Root>
 							{#if otherProfile}
-								<button class="mt-1 min-h-9 px-2 text-start text-sm text-muted-foreground underline group-data-[collapsible=icon]:hidden" onclick={() => showProfile('')}>
+								<button class="mt-1 min-h-9 px-2 text-start text-sm text-muted-foreground underline group-data-[collapsible=icon]:hidden" onclick={() => show('')}>
 									{m.profile_back()}
 								</button>
 							{/if}

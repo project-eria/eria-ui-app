@@ -12,7 +12,7 @@
 	$effect(() => {
 		const start = startPage();
 		if (start) void goto(`/page/${start.id}`, { replace: true });
-		else if (canManagePages()) app.newPage = true;
+		else if (canManagePages() && !app.profileLoading) app.newPage = true; // not while a configuration's pages come
 	});
 </script>
 

@@ -37,6 +37,8 @@ export const app = $state({
 	terminalProfiles: [] as TerminalProfile[],
 	/** The profile shown, chosen by a parent on a desktop ("" = this terminal's own). */
 	shownProfile: '',
+	/** Its pages are on their way from the server (showProfile). */
+	profileLoading: false,
 	loading: true,
 	error: '',
 	connected: false,
@@ -69,6 +71,13 @@ export function terminalProfile(): TerminalProfile | undefined {
 }
 /** Parents on a desktop may show the other profiles, to make or change them. */
 export const canShowProfiles = () => canManagePages() && terminalType() === 'desktop';
+/** Shows another configuration here (a parent on a desktop), or this terminal's
+ * again: the server sends a terminal the pages of its own configuration only. */
+export function showProfile(id: string) {
+	app.shownProfile = id === terminalProfile()?.id ? '' : id;
+	app.profileLoading = true;
+	client.showProfile(app.shownProfile).catch(() => (app.profileLoading = false));
+}
 /** The profile whose pages are shown: the one a parent chose here, else this terminal's. */
 export const shownProfile = () => (canShowProfiles() ? profileById(app.shownProfile) : undefined) ?? terminalProfile();
 /** Who may change the pages of a profile: parents, and this terminal's owner for the profile given to it. */
@@ -115,6 +124,7 @@ export async function loadServices() {
 client.onProfile = (profile) => {
 	const changed = profile?.id !== app.me?.id || profile?.level !== app.me?.level;
 	app.me = profile;
+	if (changed && !canShowProfiles()) app.shownProfile = ''; // signed out: this terminal's again
 	if (changed && app.connected) void loadServices(); // rights depend on who is signed in
 	if (changed) void loadNotices(); // so do the notices
 };
@@ -146,6 +156,7 @@ client.onConnection = (connected) => {
 	if (connected) {
 		app.refused = null;
 		client.reportType(detectedType()).catch(() => {});
+		if (app.shownProfile) showProfile(app.shownProfile); // a new connection shows this terminal's only
 	}
 	if (connected) void loadServices(); // pages show before sign-in too (read only)
 	if (connected) void loadNotices();
@@ -191,6 +202,7 @@ export function cancelServerChange() {
 }
 
 function useResources(r: Resources) {
+	app.profileLoading = false;
 	app.pages = r.pages;
 	app.homePage = r.homePage ?? '';
 	app.terminalProfiles = r.terminalProfiles ?? [];

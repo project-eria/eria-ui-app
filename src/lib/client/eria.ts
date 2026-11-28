@@ -568,6 +568,10 @@ export class EriaClient {
 	saveTerminalProfile(profile: TerminalProfile): Promise<TerminalProfile> {
 		return this.#request('saveTerminalProfile', { value: profile });
 	}
+	/** A parent shows another configuration here ("" = this terminal's only): the server sends its pages. */
+	async showProfile(id: string) {
+		await this.#request('showProfile', { value: id });
+	}
 	async deletePage(id: string) {
 		await this.#request('deletePage', { value: id });
 	}
