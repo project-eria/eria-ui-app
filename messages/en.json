@@ -675,5 +675,8 @@
 	"widget_value": "Value",
 	"widget_choice": "Choice",
 	"widget_button": "Button",
-	"widget_journal": "Log"
+	"widget_journal": "Log",
+	"page_settings_open": "Page settings…",
+	"page_settings": "Page settings",
+	"page_settings_help": "What the page type offers, for this page only. Save the page to keep your choices."
 }

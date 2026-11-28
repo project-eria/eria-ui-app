@@ -29,7 +29,7 @@ export interface ThemeManifest {
 	 * `options`: the element options offered on this page type only. */
 	/** `rules`: the page type places by the rules itself (CONTEXT-PAGES-DESIGN §2.3): it gets every
 	 * element with its `rules` and the rule shown; else the app gives only the rule's elements. */
-	pages?: { tag: string; layout?: string; terminals?: string[]; options?: string[]; format?: string; rules?: boolean }[];
+	pages?: { tag: string; layout?: string; terminals?: string[]; options?: string[]; pageOptions?: string[]; format?: string; rules?: boolean }[];
 	widgets?: ThemeWidget[];
 	options?: Record<'theme' | 'page' | 'element', Record<string, ThemeOption>>;
 }
@@ -90,6 +90,12 @@ export function elementSettings(manifest: ThemeManifest, widget: string | undefi
 		...(manifest.pages?.find((p) => p.tag === pageTag)?.options ?? [])
 	]);
 	return Object.entries(manifest.options?.element ?? {}).filter(([key, o]) => o.label && listed.has(key));
+}
+
+/** The page options a page type offers (its `pageOptions`), in the theme's order. */
+export function pageSettings(manifest: ThemeManifest, pageTag: string | undefined): [string, ThemeOption][] {
+	const listed = new Set(manifest.pages?.find((p) => p.tag === pageTag)?.pageOptions ?? []);
+	return Object.entries(manifest.options?.page ?? {}).filter(([key, o]) => o.label && listed.has(key));
 }
 
 /** `choice`: a property whose schema offers values (`enum`, `oneOf`, an array of them);

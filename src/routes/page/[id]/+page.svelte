@@ -43,7 +43,7 @@
 		type BaseOptions
 	} from '#lib/elements.ts';
 	import { contextName, ruleName, ruleOf, situation } from '#lib/situation.svelte.ts';
-	import { elementSettings, pageTag, themeElement, widgetsFor, type AddSlot, type ThemeOption } from '#lib/theme.ts';
+	import { elementSettings, pageSettings, pageTag, themeElement, widgetsFor, type AddSlot, type ThemeOption } from '#lib/theme.ts';
 	import { aspects } from '#lib/themes.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -70,6 +70,7 @@
 	// Edit mode: the rule previewed ('all': every element, to place and set them).
 	let previewRule = $state('all');
 	let rulesOpen = $state(false);
+	let pageSettingsOpen = $state(false);
 	/** The draft's rules (`options.base.rules`), edited in « Règles de la page ». */
 	const draftRules = $derived(rulesOf(draft));
 	function setRules(rules: import('#lib/situation.ts').Rule[]) {
@@ -274,6 +275,12 @@
 		const element = asTheme(e);
 		if (manifest.preview) return { tag: manifest.preview, props: { element, terminal: terminalType(), layout: draft.layout } };
 		return element.spec;
+	}
+	/** Page options the page type offers (THEMES.md, pageOptions): e.g. the nest's zone. */
+	const pageOpts = $derived(manifest && draft?.theme ? pageSettings(manifest, pageTag(manifest, terminalType(), draft.layout)) : []);
+	function setPageOption(key: string, value: string) {
+		const theme = draft!.theme;
+		draft!.options = { ...draft!.options, [theme]: { ...draft!.options?.[theme], [key]: value } };
 	}
 	function setThemeOption(key: string, value: string) {
 		const e = list()[target!];
@@ -493,6 +500,7 @@
 				<DropdownMenu.Content align="end" side="top">
 					<DropdownMenu.Item onSelect={() => (preview = false)}>{m.edit_detailed()}</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => (rulesOpen = true)}>{m.rules_open()}</DropdownMenu.Item>
+					{#if pageOpts.length}<DropdownMenu.Item onSelect={() => (pageSettingsOpen = true)}>{m.page_settings_open()}</DropdownMenu.Item>{/if}
 					<DropdownMenu.Item variant="destructive" onSelect={() => (deleting = true)}>{m.screen_delete()}</DropdownMenu.Item>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
@@ -537,6 +545,7 @@
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content align="end">
 						<DropdownMenu.Item onSelect={() => (rulesOpen = true)}>{m.rules_open()}</DropdownMenu.Item>
+					{#if pageOpts.length}<DropdownMenu.Item onSelect={() => (pageSettingsOpen = true)}>{m.page_settings_open()}</DropdownMenu.Item>{/if}
 						<DropdownMenu.Item variant="destructive" onSelect={() => (deleting = true)}>{m.screen_delete()}</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
@@ -639,6 +648,32 @@
 {/if}
 
 {#if draft}<RulesDialog bind:open={rulesOpen} bind:rules={() => draftRules, setRules} />{/if}
+
+<Dialog.Root bind:open={pageSettingsOpen}>
+	<Dialog.Content class="max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>{m.page_settings()}</Dialog.Title>
+			<Dialog.Description>{m.page_settings_help()}</Dialog.Description>
+		</Dialog.Header>
+		{#if draft?.theme}
+			<Field.Group>
+				{#each pageOpts as [key, o] (key)}
+					{@const current = String(draft.options?.[draft.theme]?.[key] ?? o.default ?? '')}
+					<Field.Field>
+						<Field.Label for="page-opt-{key}">{local(o.label)}</Field.Label>
+						{#if o.choices}
+							<NativeSelect.Root id="page-opt-{key}" class="w-full" value={current} onchange={(e) => setPageOption(key, e.currentTarget.value)}>
+								{#each o.choices as c (c.value)}<NativeSelect.Option value={c.value}>{local(c.label)}</NativeSelect.Option>{/each}
+							</NativeSelect.Root>
+						{:else}
+							<Input id="page-opt-{key}" value={current} onchange={(e) => setPageOption(key, e.currentTarget.value)} autocomplete="off" />
+						{/if}
+					</Field.Field>
+				{/each}
+			</Field.Group>
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>
 <AddDialog
 	bind:open={adding}
 	title={addSlot && addSlot.cell !== null ? m.add_title_cell({ page: draft?.title ?? '' }) : m.add_title({ page: draft?.title ?? '' })}

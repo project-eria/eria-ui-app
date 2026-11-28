@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string, s: string) => `${s}://localhost/${p}`, invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 import type { Page, Service } from './client/eria';
-import { accepts, elementSettings, groupLinks, layoutsOf, pagePlan, pageTag, themeElement, widgetsFor, withDefaults, type ThemeManifest } from './theme';
+import { accepts, elementSettings, groupLinks, layoutsOf, pagePlan, pageSettings, pageTag, themeElement, widgetsFor, withDefaults, type ThemeManifest } from './theme';
 
 const manifest: ThemeManifest = {
 	id: 'hex',
@@ -131,6 +131,17 @@ test('settings offered: the options a widget or the page type lists, with a labe
 	expect(elementSettings(m, 'hex-light', 'hex-nest').map(([k]) => k)).toEqual(['category', 'icon']);
 	expect(elementSettings(m, 'hex-light', 'hex-room').map(([k]) => k)).toEqual(['zone', 'category', 'icon']);
 	expect(elementSettings(m, undefined, 'hex-room').map(([k]) => k)).toEqual(['zone']);
+});
+
+test('page settings: the page options its type lists, with a label', () => {
+	const m: ThemeManifest = {
+		id: 'hex',
+		name: 'Hex',
+		pages: [{ tag: 'hex-nest', pageOptions: ['ringsFrom', 'hidden'] }, { tag: 'hex-room' }],
+		options: { theme: {}, element: {}, page: { ringsFrom: { default: '1', label: { fr: 'Widgets placés seuls' } }, hidden: { default: '' }, room: { label: { fr: 'Images' } } } }
+	};
+	expect(pageSettings(m, 'hex-nest').map(([k]) => k)).toEqual(['ringsFrom']);
+	expect(pageSettings(m, 'hex-room')).toEqual([]);
 });
 
 test('the plan of the pages follows their navigation elements and groups of links', () => {
