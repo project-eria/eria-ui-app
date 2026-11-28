@@ -572,6 +572,10 @@ export class EriaClient {
 	async showProfile(id: string) {
 		await this.#request('showProfile', { value: id });
 	}
+	/** Asks where, then saves a file (computers); false when the person cancels. */
+	saveFile(name: string, contents: string): Promise<boolean> {
+		return this.transport.call('save_file', { name, contents });
+	}
 	async deletePage(id: string) {
 		await this.#request('deletePage', { value: id });
 	}

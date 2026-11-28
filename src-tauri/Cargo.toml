@@ -30,4 +30,6 @@ sha2 = "0.11.1"
 # Computers: the app's updates (AUTH-DESIGN §3.4), installed once the descriptor
 # signed by the house allows them; minor version pinned (configure_client follows reqwest).
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+# « Enregistrer sous » for the files the person exports (the widgets of a page).
+tauri-plugin-dialog = "2.8.4"
 tauri-plugin-updater = "~2.14"

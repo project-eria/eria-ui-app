@@ -25,6 +25,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { client, OpError, type Element, type Page, type Service } from '#lib/client/eria.ts';
+	import { readWidgets, widgetsFile, WidgetsFileError } from '#lib/widgets-file.ts';
 	import { app, themeOf, canEditProfile, deletePageAndLinks, profileById, profileOf, startPage, terminalType } from '#lib/state.svelte.ts';
 	import {
 		actionable,
@@ -438,6 +439,32 @@
 		document.getElementById(`ch-${by < 0 ? 'up' : 'down'}-${j}`)?.focus();
 	}
 
+	// --- The widgets in a file, to copy them to another page of the theme ---
+	let importInput = $state<HTMLInputElement | null>(null);
+	async function exportWidgets() {
+		const name = `${draft!.title.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'page'} - widgets.json`;
+		try {
+			if (await client.saveFile(name, widgetsFile(draft!))) announce = m.widgets_exported({ count: draft!.elements.length });
+		} catch (e) {
+			error = m.widgets_export_failed({ detail: e instanceof Error ? e.message : String(e) });
+		}
+	}
+	async function importWidgets() {
+		const file = importInput?.files?.[0];
+		if (importInput) importInput.value = ''; // the same file may be chosen again
+		if (!file) return;
+		try {
+			if (file.size > 1_000_000) throw new WidgetsFileError('unreadable');
+			const added = readWidgets(await file.text(), draft!.theme, draftRules.map((r) => r.id));
+			list().push(...added);
+			error = '';
+			announce = m.widgets_imported({ count: added.length });
+		} catch (e) {
+			const reason = e instanceof WidgetsFileError ? e.reason : 'unreadable';
+			error = reason === 'theme' ? m.widgets_import_theme() : reason === 'empty' ? m.widgets_import_empty() : m.widgets_import_unreadable();
+		}
+	}
+
 	async function addElements(added: Added[]) {
 		const elements = added.map((a, i) => newElement(a, i === 0));
 		const inCell = addSlot?.cell != null; // the theme gives the focus to the element in its cell
@@ -508,6 +535,8 @@
 					<DropdownMenu.Item onSelect={() => (preview = false)}>{m.edit_detailed()}</DropdownMenu.Item>
 					<DropdownMenu.Item onSelect={() => (rulesOpen = true)}>{m.rules_open()}</DropdownMenu.Item>
 					{#if pageOpts.length}<DropdownMenu.Item onSelect={() => (pageSettingsOpen = true)}>{m.page_settings_open()}</DropdownMenu.Item>{/if}
+					{#if terminalType() === 'desktop'}<DropdownMenu.Item onSelect={exportWidgets}>{m.widgets_export()}</DropdownMenu.Item>{/if}
+					<DropdownMenu.Item onSelect={() => importInput?.click()}>{m.widgets_import()}</DropdownMenu.Item>
 					<DropdownMenu.Item variant="destructive" onSelect={() => (deleting = true)}>{m.screen_delete()}</DropdownMenu.Item>
 				</DropdownMenu.Content>
 			</DropdownMenu.Root>
@@ -553,6 +582,8 @@
 					<DropdownMenu.Content align="end">
 						<DropdownMenu.Item onSelect={() => (rulesOpen = true)}>{m.rules_open()}</DropdownMenu.Item>
 					{#if pageOpts.length}<DropdownMenu.Item onSelect={() => (pageSettingsOpen = true)}>{m.page_settings_open()}</DropdownMenu.Item>{/if}
+					{#if terminalType() === 'desktop'}<DropdownMenu.Item onSelect={exportWidgets}>{m.widgets_export()}</DropdownMenu.Item>{/if}
+					<DropdownMenu.Item onSelect={() => importInput?.click()}>{m.widgets_import()}</DropdownMenu.Item>
 						<DropdownMenu.Item variant="destructive" onSelect={() => (deleting = true)}>{m.screen_delete()}</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
@@ -654,6 +685,8 @@
 	{/if}
 {/if}
 
+<!-- « Importer des widgets… »: the system's file picker, opened from the menu. -->
+<input bind:this={importInput} type="file" accept=".json,application/json" class="hidden" onchange={importWidgets} />
 {#if draft}<RulesDialog bind:open={rulesOpen} bind:rules={() => draftRules, setRules} />{/if}
 
 <Dialog.Root bind:open={pageSettingsOpen}>

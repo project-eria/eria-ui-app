@@ -253,12 +253,37 @@ async fn confirm(thing: String, kind: String, name: String, input: Value, channe
     channel.inner().clone().confirm(&thing, &kind, &name, &input).await
 }
 
+/// Saves a file the person exports (the widgets of a page): asks where, then
+/// writes it. False when the person cancels.
+#[cfg(desktop)]
+#[tauri::command]
+async fn save_file(app: tauri::AppHandle, name: String, contents: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app.dialog().file().set_file_name(&name).add_filter("JSON", &["json"]).blocking_save_file() else {
+            return Ok(false);
+        };
+        let path = path.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(path, contents).map_err(|e| e.to_string())?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Phones and tablets: no file to save, the export is offered on computers only.
+#[cfg(mobile)]
+#[tauri::command]
+async fn save_file(_name: String, _contents: String) -> Result<bool, String> {
+    Err("no files on this device".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     eria_ui_core::init_log();
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init());
     builder
         .setup(|app| {
             #[cfg(desktop)]
@@ -319,7 +344,8 @@ pub fn run() {
             profile,
             validations,
             validate_admin,
-            confirm
+            confirm,
+            save_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running the ERIA app");

@@ -678,5 +678,13 @@
 	"widget_journal": "Log",
 	"page_settings_open": "Page settings…",
 	"page_settings": "Page settings",
-	"page_settings_help": "What the page type offers, for this page only. Save the page to keep your choices."
+	"page_settings_help": "What the page type offers, for this page only. Save the page to keep your choices.",
+	"widgets_export": "Export the widgets…",
+	"widgets_import": "Import widgets…",
+	"widgets_exported": "{count} widgets saved in the file.",
+	"widgets_export_failed": "File not saved: {detail}",
+	"widgets_imported": "{count} widgets added at the end of the list: the page places them in its zone.",
+	"widgets_import_theme": "This file comes from a page of another theme: its widgets would not show here.",
+	"widgets_import_empty": "This file holds no widget.",
+	"widgets_import_unreadable": "This file is not an ERIA widgets file."
 }

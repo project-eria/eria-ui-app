@@ -678,5 +678,13 @@
 	"widget_journal": "Journal",
 	"page_settings_open": "Réglages de la page…",
 	"page_settings": "Réglages de la page",
-	"page_settings_help": "Ce que le type de page propose, pour cette page seulement. Enregistrez la page pour garder vos choix."
+	"page_settings_help": "Ce que le type de page propose, pour cette page seulement. Enregistrez la page pour garder vos choix.",
+	"widgets_export": "Exporter les widgets…",
+	"widgets_import": "Importer des widgets…",
+	"widgets_exported": "{count} widgets enregistrés dans le fichier.",
+	"widgets_export_failed": "Fichier non enregistré : {detail}",
+	"widgets_imported": "{count} widgets ajoutés en fin de liste : la page les place dans sa zone.",
+	"widgets_import_theme": "Ce fichier vient d'une page d'un autre thème : ses widgets ne s'afficheraient pas ici.",
+	"widgets_import_empty": "Ce fichier ne contient aucun widget.",
+	"widgets_import_unreadable": "Ce fichier n'est pas un fichier de widgets ERIA."
 }
