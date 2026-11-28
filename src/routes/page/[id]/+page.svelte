@@ -111,6 +111,7 @@
 	let editButton = $state<HTMLButtonElement | null>(null);
 	let editHeading = $state<HTMLHeadingElement>();
 	let barTitle = $state<HTMLInputElement | null>(null);
+	let barAdd = $state<HTMLButtonElement | null>(null);
 
 	const variantName: Record<Variant, () => string> = { tile: m.variant_tile, full: m.variant_full, value: m.variant_value };
 	const capabilityName = (cap: string) => (m as unknown as Record<string, () => string>)[`cap_${cap}`]?.() ?? cap;
@@ -439,11 +440,15 @@
 
 	async function addElements(added: Added[]) {
 		const elements = added.map((a, i) => newElement(a, i === 0));
+		const inCell = addSlot?.cell != null; // the theme gives the focus to the element in its cell
 		list().push(...elements);
 		adding = false;
 		announce = elements.length === 1 ? m.card_added({ name: name(elements[0]) }) : m.add_added_many({ count: elements.length });
 		await tick();
-		document.getElementById(`set-${elements[0].id}`)?.focus();
+		// The list's settings button; in the preview, back to « Ajouter » (the page placed them).
+		const settings = document.getElementById(`set-${elements[0].id}`);
+		if (settings) settings.focus();
+		else if (!inCell) barAdd?.focus();
 	}
 </script>
 
@@ -491,6 +496,8 @@
 			{@render previewPicker('bar-preview')}
 			<label for="bar-title" class="sr-only">{m.screen_title()}</label>
 			<Input id="bar-title" bind:ref={barTitle} bind:value={draft.title} required autocomplete="off" class="min-w-40 flex-1" />
+			<!-- Added at the end of the list, without a cell: the page type places them (its zone). -->
+			<Button bind:ref={barAdd} variant="outline" onclick={() => (adding = true)}><PlusIcon />{m.card_add()}</Button>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
