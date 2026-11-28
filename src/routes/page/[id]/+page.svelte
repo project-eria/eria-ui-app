@@ -472,7 +472,11 @@
 
 {#if stored && manifest && (!draft || preview)}
 	<!-- The page's theme draws it (and the draft, in preview). -->
-	<ThemePage page={draft ?? stored} {manifest} {frame} {previewRule} onPlace={preview ? placeElement : undefined} onAdd={preview ? addAt : undefined} onSettings={preview ? openSettings : undefined} />
+	<ThemePage page={draft ?? stored} {manifest} {frame} {previewRule} onPlace={preview ? placeElement : undefined} onAdd={preview ? addAt : undefined} onSettings={preview ? openSettings : undefined}>
+		{#snippet actions()}
+			{#if canEdit && !draft}<Button bind:ref={editButton} variant="outline" onclick={startEdit}>{m.edit_page()}</Button>{/if}
+		{/snippet}
+	</ThemePage>
 	{#if preview && draft}
 		<!-- The app's edit bar over the theme (the same for every theme), beside the App menu. -->
 		<section aria-labelledby="edit-bar-heading" class="fixed right-44 bottom-4 left-4 z-50 mx-auto flex max-w-3xl flex-wrap items-center gap-2 rounded-xl border bg-card p-2 text-card-foreground shadow-lg">

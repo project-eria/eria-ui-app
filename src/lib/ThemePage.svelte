@@ -5,6 +5,7 @@
 	// (`onPlace`), the page type is in edit mode and reports where an element goes.
 	// `frame`: a profile of another format shown on a desktop (a parent making
 	// it): the page at that format's size in a frame, instead of the whole window.
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import type { Page, ProfileFormat } from './client/eria';
@@ -23,7 +24,8 @@
 		onAdd,
 		onSettings,
 		frame,
-		previewRule = 'all'
+		previewRule = 'all',
+		actions
 	}: {
 		page: Page;
 		manifest: ThemeManifest;
@@ -36,6 +38,8 @@
 		frame?: ProfileFormat;
 		/** Edit mode: the rule previewed ('all': every element, to place and set them). */
 		previewRule?: string;
+		/** Beside the frame's size (e.g. « Modifier la page »): a framed page keeps the app's frame, not its App menu. */
+		actions?: Snippet;
 	} = $props();
 	let box = $state<HTMLDivElement>();
 	let leaving = $state(false);
@@ -126,7 +130,10 @@
 <svelte:window bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} />
 {#if size && frame}
 	<div class="flex flex-col items-center gap-3 py-2">
-		<p class="rounded-full border bg-card px-3 py-1 text-sm">{m.profiles_framed({ format: formatName(frame), width: size.width, height: size.height })}</p>
+		<div class="flex flex-wrap items-center justify-center gap-2">
+			<p class="rounded-full border bg-card px-3 py-1 text-sm">{m.profiles_framed({ format: formatName(frame), width: size.width, height: size.height })}</p>
+			{@render actions?.()}
+		</div>
 		<!-- The frame is the containing block of the page's fixed parts (translateZ); the page fills it. -->
 		<div
 			bind:this={box}
