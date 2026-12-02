@@ -86,6 +86,12 @@
 						</dl>
 					{/if}
 				</div>
+				{#if orderGrants(facts(v)).reopen.length}
+					<!-- A grant that would give back all or part of one the admin revoked (step 6f), each app named in an update of several. -->
+					<p class="rounded-lg border-2 border-warning bg-warning/10 p-3 font-bold text-warning">
+						{m.order_grants_reopen({ grants: orderGrants(facts(v)).reopen.map((r) => (r.app ? `${r.app} · ` : '') + grantLabel(r.grant)).join(', ') })}
+					</p>
+				{/if}
 				{#if orderGrants(facts(v)).added.length}
 					<!-- What Face ID signs: the grant as the version writes it, in words. -->
 					<div class="grid gap-1 rounded-lg bg-warning/10 p-3">

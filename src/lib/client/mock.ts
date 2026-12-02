@@ -104,7 +104,7 @@ function op(req: Record<string, unknown>): unknown {
 
 // A version asking one grant more than the deployment held (step 4b).
 const versionGrants = (verb: string) =>
-	['deployApp', 'setAppVersion'].includes(verb) ? { grants: ['room:garage:invoke', 'thing:urn:eria:dummy:technique:piscine:read'], grantsAdded: ['room:garage:invoke'] } : {};
+	['deployApp', 'setAppVersion'].includes(verb) ? { grants: ['thing:urn:eria:dummy:rdc:garage:invoke', 'thing:urn:eria:dummy:technique:piscine:read'], grantsAdded: ['thing:urn:eria:dummy:rdc:garage:invoke'] } : {};
 // Servers added on this pretend terminal (the Rust store).
 let saved: { id: string; url: string; name: string; color: string; current: boolean }[] = [
 	{ id: 's1', url: 'http://localhost:8090', name: 'Maison', color: 'blue', current: true },
