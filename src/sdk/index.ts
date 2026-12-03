@@ -49,6 +49,15 @@ export interface Notice {
 	resolved?: string;
 }
 
+/** A series as service-history gives it (ThingHandle.history): gauge [t, min, max, avg], counter [t, last, delta]. */
+export interface HistorySeries {
+	property: string;
+	kind?: 'gauge' | 'counter';
+	columns?: string[];
+	points?: number[][];
+	refused?: true;
+}
+
 /** Contract version: a theme declares the one it was written for ("sdk" in theme.json). */
 export const sdkVersion = 3;
 

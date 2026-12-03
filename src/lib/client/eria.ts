@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { LevelName } from '#lib/levels.svelte.ts';
 import { listen } from '@tauri-apps/api/event';
-import type { Notice } from '../../sdk';
+import type { HistorySeries, Notice } from '../../sdk';
 import { m } from '../paraglide/messages.js';
 // Client of eria-ui-server. Everything goes through the single channel held
 // by the Rust side of the app (PLAN §2.2), which keeps the session token: the
@@ -260,7 +260,21 @@ export interface ThingHandle {
 	 * older apps and from the themes' mocks.
 	 */
 	observeSetpoint?(property: string, listener: Listener): () => void;
+	/**
+	 * This Thing's properties that service-history records and the person may see.
+	 * Optional, like history(): absent from older apps and from the themes' mocks.
+	 */
+	recorded?(): Promise<string[]>;
+	/**
+	 * Recorded values of properties between two instants (unix seconds; `to`: now), at most
+	 * `maxPoints` buckets (whole local days from one day up). Rights are the person's, checked
+	 * by service-history: a series it refuses comes back `refused`.
+	 */
+	history?(properties: string[], from: number, to?: number, maxPoints?: number): Promise<HistorySeries[]>;
 }
+
+/** The Thing of service-history (README of the app). */
+const HISTORY = 'urn:eria:service:history';
 
 type Reply = { result?: unknown; error?: { type: string; message: string; retryAfter?: number } };
 
@@ -598,7 +612,18 @@ export class EriaClient {
 				invoke: (name, value) => this.#command('invoke', id, name, value),
 				observe: (p, l) => this.observe(id, p, l),
 				subscribe: (e, l) => this.subscribe(id, e, l),
-				observeSetpoint: (p, l) => this.observeSetpoint(id, p, l)
+				observeSetpoint: (p, l) => this.observeSetpoint(id, p, l),
+				recorded: async () => {
+					const all = await this.#request<{ thing: string; property: string }[] | null>('read', { thing: HISTORY, name: 'series' });
+					return (all ?? []).filter((s) => s.thing === id).map((s) => s.property);
+				},
+				// `query` is a read: sent as is, never confirmed, so no #command.
+				history: (properties, from, to, maxPoints) =>
+					this.#request('invoke', {
+						thing: HISTORY,
+						name: 'query',
+						value: { series: properties.map((property) => ({ thing: id, property })), from, to, maxPoints }
+					})
 			};
 			this.#handles.set(id, handle);
 		}
