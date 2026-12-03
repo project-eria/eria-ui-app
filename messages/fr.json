@@ -158,7 +158,7 @@
 	"sidebar_toggle": "Afficher ou masquer la barre latérale",
 	"connected": "Connecté",
 	"reconnecting_short": "Reconnexion…",
-	"access_denied": "Accès refusé, demandez à un parent.",
+	"access_denied": "Accès refusé, vous n'avez pas les droits requis.",
 	"command_failed_title": "Échec de la commande « {label} »",
 	"journal_empty": "Rien depuis l'ouverture de la page.",
 	"more": "Plus",

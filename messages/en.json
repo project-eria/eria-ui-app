@@ -158,7 +158,7 @@
 	"sidebar_toggle": "Show or hide the sidebar",
 	"connected": "Connected",
 	"reconnecting_short": "Reconnecting…",
-	"access_denied": "Access denied: ask a parent.",
+	"access_denied": "Access denied, you do not have the required rights.",
 	"command_failed_title": "The command “{label}” failed",
 	"journal_empty": "Nothing since the page was opened.",
 	"more": "More",
