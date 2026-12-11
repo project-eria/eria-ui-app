@@ -564,6 +564,7 @@
 	"update_check_failed": "Recherche impossible : {detail}",
 	"update_failed": "Installation refusée : {detail}",
 	"order_publishAppRelease": "Publier la version {version} de l'application",
+	"order_publishTheme": "Publier le thème {theme} {version}",
 	"activation_keys_row": "Clés d'auth",
 	"activation_time_row": "Heure envoyée",
 	"order_activateNode": "Activer le nœud {node}",

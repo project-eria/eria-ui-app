@@ -564,6 +564,7 @@
 	"update_check_failed": "Can't check: {detail}",
 	"update_failed": "Install refused: {detail}",
 	"order_publishAppRelease": "Publish version {version} of the app",
+	"order_publishTheme": "Publish the theme {theme} {version}",
 	"activation_keys_row": "Auth keys",
 	"activation_time_row": "Time sent",
 	"order_activateNode": "Activate the node {node}",
