@@ -1,0 +1,155 @@
+# Release build of the ERIA app (AUTH-DESIGN §0, §3.4), on a pushed tag vX.Y.Z.
+# It publishes a GitHub release with:
+#   eria-ui-app_darwin-aarch64.app.tar.gz (+ .sig)  updater package: Developer ID,
+#                                                   notarized, minisign (update key)
+#   eria-ui-app_darwin-aarch64.dmg                  first install on a Mac
+#   eria-ui-app_linux-aarch64                       binary of the kiosk terminals
+#                                                   (Debian trixie, glibc 2.41)
+#   checksums.txt                                   SHA-256 of the files above
+# Nothing reaches a terminal from here: the coordinator takes the release and
+# the admin publishes it (signed descriptor, deployment key).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # The tag must be the app's version, and both builds take the same commit
+  # of eria-ui-core (a path dependency, checked out beside the app).
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.core.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag matches the app version
+        run: |
+          version=$(jq -r .version src-tauri/tauri.conf.json)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME but tauri.conf.json says $version"; exit 1; }
+      # ponytail: core follows its main branch at release time; pin a core tag
+      # in Cargo.toml if releases must be rebuilt identically later.
+      - id: core
+        run: echo "sha=$(git ls-remote https://github.com/project-eria/eria-ui-core.git refs/heads/main | cut -f1)" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: prepare
+    runs-on: macos-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: eria-ui-app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: project-eria/eria-ui-core
+          ref: ${{ needs.prepare.outputs.core }}
+          path: eria-ui-core
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: eria-ui-app
+        run: |
+          npm install -g "$(jq -r .packageManager package.json)"
+          pnpm install --frozen-lockfile
+      # Secrets only from here on: signing, notarization, update key.
+      - name: Build, sign and notarize
+        working-directory: eria-ui-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"
+          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
+          pnpm tauri build --bundles app,dmg -c '{"bundle":{"createUpdaterArtifacts":true}}'
+      - name: Collect
+        working-directory: eria-ui-app/src-tauri/target/release/bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp macos/*.app.tar.gz "$RUNNER_TEMP/dist/eria-ui-app_darwin-aarch64.app.tar.gz"
+          cp macos/*.app.tar.gz.sig "$RUNNER_TEMP/dist/eria-ui-app_darwin-aarch64.app.tar.gz.sig"
+          cp dmg/*.dmg "$RUNNER_TEMP/dist/eria-ui-app_darwin-aarch64.dmg"
+          spctl -a -vv macos/*.app # Gatekeeper must accept it: signed and notarized
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+  # The kiosk binary: built in the terminals' Debian, without any secret
+  # (the update key's public half is in the repository).
+  linux-arm64:
+    needs: prepare
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - name: System packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git jq build-essential pkg-config \
+            libwebkit2gtk-4.1-dev libdbus-1-dev libpcsclite-dev
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: eria-ui-app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: project-eria/eria-ui-core
+          ref: ${{ needs.prepare.outputs.core }}
+          path: eria-ui-core
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build
+        working-directory: eria-ui-app
+        run: |
+          npm install -g "$(jq -r .packageManager package.json)"
+          pnpm install --frozen-lockfile
+          pnpm build
+          cd src-tauri && cargo build --release --locked --features tauri/custom-protocol
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp target/release/eria-ui-app "$RUNNER_TEMP/dist/eria-ui-app_linux-aarch64"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arm64
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, macos, linux-arm64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE: ${{ needs.prepare.outputs.core }}
+        run: |
+          sha256sum -- * > checksums.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes "Built with eria-ui-core $CORE." -- *

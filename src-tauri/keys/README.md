@@ -18,7 +18,9 @@ accept this key only.
   (minisign key, key id `FFEFB02551C150E5`).
 - **Private key**: `~/.tauri/eria.key` on Cédric's Mac (readable by him only). **Never in a
   repository.** A copy belongs in the safe (AUTH-DESIGN §1.1: lost = new key and reinstall
-  everywhere; stolen = a malicious theme or update could be accepted).
+  everywhere; stolen = a malicious theme or update could be accepted). Since 2026-12-10 it is
+  also a secret of the GitHub environment `release` (`TAURI_SIGNING_PRIVATE_KEY` and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), where the release builds sign (AUTH-DESIGN §0).
 - **Public key**: `~/.tauri/eria.key.pub` on the same Mac, copied here as
   [`themes.key.pub`](themes.key.pub) and built into the app.
 
