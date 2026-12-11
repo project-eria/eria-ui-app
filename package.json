@@ -12,7 +12,8 @@
     "check": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide && vitest run",
     "tauri": "tauri",
-    "ios": "sh scripts/ios.sh"
+    "ios": "sh scripts/ios.sh",
+    "prepare": "svelte-kit sync"
   },
   "license": "MIT",
   "dependencies": {
