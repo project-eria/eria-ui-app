@@ -3,8 +3,8 @@
 #   eria-ui-app_darwin-aarch64.app.tar.gz (+ .sig)  updater package: Developer ID,
 #                                                   notarized, minisign (update key)
 #   eria-ui-app_darwin-aarch64.dmg                  first install on a Mac
-#   eria-ui-app_linux-aarch64                       binary of the kiosk terminals
-#                                                   (Debian trixie, glibc 2.41)
+#   eria-ui-app_linux-aarch64.AppImage (+ .sig)     updater package of the kiosk
+#                                                   terminals (Debian trixie), minisign
 #   checksums.txt                                   SHA-256 of the files above
 # Nothing reaches a terminal from here: the coordinator takes the release and
 # the admin publishes it (signed descriptor, deployment key).
@@ -95,8 +95,8 @@ jobs:
           path: ${{ runner.temp }}/dist/*
           if-no-files-found: error
 
-  # The kiosk binary: built in the terminals' Debian, without any secret
-  # (the update key's public half is in the repository).
+  # The kiosk AppImage: built in the terminals' Debian, without any secret
+  # (the update key's public half is in the repository); signed apart below.
   linux-arm64:
     needs: prepare
     runs-on: ubuntu-24.04-arm
@@ -106,7 +106,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git jq build-essential pkg-config \
-            libwebkit2gtk-4.1-dev libdbus-1-dev libpcsclite-dev
+            libwebkit2gtk-4.1-dev libdbus-1-dev libpcsclite-dev file
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: eria-ui-app
@@ -126,27 +126,58 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build
         working-directory: eria-ui-app
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1 # no FUSE in the container
         run: |
           npm install -g "$(jq -r .packageManager package.json)"
           pnpm install --frozen-lockfile
-          pnpm build
-          cd src-tauri && cargo build --release --locked --features tauri/custom-protocol
+          pnpm tauri build --bundles appimage
           mkdir -p "$RUNNER_TEMP/dist"
-          cp target/release/eria-ui-app "$RUNNER_TEMP/dist/eria-ui-app_linux-aarch64"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "$RUNNER_TEMP/dist/eria-ui-app_linux-aarch64.AppImage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-arm64
           path: ${{ runner.temp }}/dist/*
           if-no-files-found: error
 
+  # The update key signs the AppImage here, away from the build's
+  # dependencies: only the Tauri CLI sees the secret.
+  sign-linux:
+    needs: linux-arm64
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-arm64
+          path: dist
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm install -g @tauri-apps/cli@2.12.3
+      - name: Sign
+        working-directory: dist
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          tauri signer sign eria-ui-app_linux-aarch64.AppImage
+          test -s eria-ui-app_linux-aarch64.AppImage.sig
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arm64-signed
+          path: dist/*
+          if-no-files-found: error
+
   release:
-    needs: [prepare, macos, linux-arm64]
+    needs: [prepare, macos, sign-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: "{macos,linux-arm64-signed}"
           path: dist
           merge-multiple: true
       - name: Publish
