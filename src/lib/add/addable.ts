@@ -1,5 +1,5 @@
 // What the « Ajouter un élément » window offers (PLAN lot 23): one entry per
-// device, by family or room, with the widgets of the page's theme for the
+// device, by room, with the widgets of the page's theme for the
 // whole device and for each of its functions,
 // readable names and the device's state of the moment. Pure: no DOM, so the
 // Base window and a theme's own panel (Hex) show the same list.
@@ -60,8 +60,6 @@ export interface AddFunction {
 	name: string;
 	/** The TD's identifier, shown small when the name had to be made from it. */
 	original?: string;
-	/** What it is: « Un réglage, en % »… */
-	hint: string;
 	element: Element;
 	/** Data widgets that draw it. */
 	widgets: AddWidget[];
@@ -114,15 +112,6 @@ export function readable(id: string, title?: string): { name: string; original?:
 	return { name: words(id), original: id };
 }
 
-function propertyHint(schema: Property): string {
-	const unit = schema.unit ? m.add_hint_unit({ unit: schema.unit }) : '';
-	if (schema.enum || schema.oneOf || schema.items) return m.add_hint_choice();
-	if (schema.readOnly) return m.add_hint_value() + unit;
-	if (schema.type === 'boolean') return m.add_hint_switch();
-	if (schema.type === 'number' || schema.type === 'integer') return m.add_hint_setting() + unit;
-	return m.add_hint_value() + unit;
-}
-
 /** What the « Ajouter » window adds: an element and the widget that draws it. */
 export type Added = { element: Element; widget: string };
 
@@ -140,18 +129,18 @@ export function addable(
 	let hidden = 0;
 	for (const s of services) {
 		const functions: AddFunction[] = [];
-		const add = (id: string, element: Element, n: { name: string; original?: string }, hint: string) => {
+		const add = (id: string, element: Element, n: { name: string; original?: string }) => {
 			const widgets = widgetsOf(element, s);
-			if (widgets.length) functions.push({ id, ...n, hint, element, widgets });
+			if (widgets.length) functions.push({ id, ...n, element, widgets });
 		};
 		for (const [p, schema] of Object.entries(s.properties)) {
-			add(`p:${p}`, { id: '', type: 'property', thing: s.thing, name: p }, readable(p, schema.title), propertyHint(schema));
+			add(`p:${p}`, { id: '', type: 'property', thing: s.thing, name: p }, readable(p, schema.title));
 		}
 		for (const [a, action] of Object.entries(s.actions)) {
-			add(`a:${a}`, { id: '', type: 'action', thing: s.thing, name: a }, readable(a, action.title), m.add_hint_button());
+			add(`a:${a}`, { id: '', type: 'action', thing: s.thing, name: a }, readable(a, action.title));
 		}
 		for (const [ev, event] of Object.entries(s.events ?? {})) {
-			add(`e:${ev}`, { id: '', type: 'event', thing: s.thing, name: ev }, readable(ev, event.title), m.add_hint_journal());
+			add(`e:${ev}`, { id: '', type: 'event', thing: s.thing, name: ev }, readable(ev, event.title));
 		}
 		const element: Element = { id: '', type: 'service', thing: s.thing, capability: s.capability };
 		const widgets = widgetsOf(element, s);
@@ -239,16 +228,13 @@ export function highlight(text: string, query: string): [string, string, string]
 /** A device's rooms as listed; « Sans pièce » when it has none, « Pages » for the links. */
 export const roomsOf = (d: AddDevice): string[] => (d.family === 'pages' ? [familyName('pages')] : d.rooms.length ? d.rooms : [m.add_no_room()]);
 
-/** The groups of a list, by family (their fixed order) or by room (by name, « Sans pièce » and « Pages » last). */
-export function groups(devices: AddDevice[], by: 'family' | 'room'): { id: string; name: string; count: number }[] {
-	if (by === 'family') {
-		return FAMILIES.map((id) => ({ id: id as string, name: familyName(id), count: devices.filter((d) => d.family === id).length })).filter((f) => f.count > 0);
-	}
+/** The rooms of a list, by name, « Sans pièce » and « Pages » last. */
+export function groups(devices: AddDevice[]): { id: string; name: string; count: number }[] {
 	const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 	const last = [m.add_no_room(), familyName('pages')];
 	const names = [...new Set(devices.flatMap(roomsOf))].sort((a, b) => last.indexOf(a) - last.indexOf(b) || collator.compare(a, b));
 	return names.map((name) => ({ id: name, name, count: devices.filter((d) => roomsOf(d).includes(name)).length }));
 }
 
-/** Whether a device belongs to a group. */
-export const inGroup = (d: AddDevice, by: 'family' | 'room', id: string) => (by === 'family' ? d.family === id : roomsOf(d).includes(id));
+/** Whether a device belongs to a room. */
+export const inGroup = (d: AddDevice, id: string) => roomsOf(d).includes(id);

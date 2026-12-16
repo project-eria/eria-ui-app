@@ -272,10 +272,10 @@
 	const settingsOf = (e: Element): [string, ThemeOption][] =>
 		manifest && draft?.theme ? elementSettings(manifest, asTheme(e).spec?.tag, pageTag(manifest, terminalType(), draft.layout)) : [];
 	/** The theme's preview of an element (THEMES.md, Preview), else its widget, inert either way. */
-	function themePreview(e: Element): { tag: string; props: Record<string, unknown> } | undefined {
+	function themePreview(e: Element, compact = false): { tag: string; props: Record<string, unknown> } | undefined {
 		if (!manifest || !draft?.theme) return undefined;
 		const element = asTheme(e);
-		if (manifest.preview) return { tag: manifest.preview, props: { element, terminal: terminalType(), layout: draft.layout } };
+		if (manifest.preview) return { tag: manifest.preview, props: { element, terminal: terminalType(), layout: draft.layout, compact } };
 		return element.spec;
 	}
 	/** Page options the page type offers (THEMES.md, pageOptions): e.g. the nest's zone. */
@@ -305,7 +305,6 @@
 
 	/** Format of the slot being filled: the theme's word for it, else its page type's; none for Base. */
 	const addFormat = $derived(draft?.theme && manifest ? (addSlot?.format ?? manifest.pages?.find((p) => p.tag === pageTag(manifest!, terminalType(), draft!.layout))?.format) : undefined);
-	const formatWords = (f: string | undefined) => (f === 'hex' ? m.format_hex() : f === 'rect' ? m.format_rect() : f);
 
 	/** Base's name of a data widget. */
 	const baseNames: Record<string, () => string> = {
@@ -332,15 +331,15 @@
 		const theme = draft?.theme;
 		if (!theme) return all;
 		const links: AddFunction[] = [];
-		const link = (id: string, name: string, hint: string, element: Element) => {
+		const link = (id: string, name: string, element: Element) => {
 			const widgets = widgetsOf(element, undefined);
-			if (widgets.length) links.push({ id, name, hint, element, widgets });
+			if (widgets.length) links.push({ id, name, element, widgets });
 		};
 		// A group of links (accepts {app: "navigation-group"}): its pages are chosen in its settings.
-		link('group', m.add_group(), m.add_group_hint(), { id: '', type: 'app', name: 'navigation-group', label: m.group_default(), options: { [theme]: { pages: [] } } });
+		link('group', m.add_group(), { id: '', type: 'app', name: 'navigation-group', label: m.group_default(), options: { [theme]: { pages: [] } } });
 		// A link to one page (accepts {app: "navigation"}): one per other page.
 		for (const p of app.pages.filter((p) => p.id !== draft!.id)) {
-			link(`page:${p.id}`, m.add_link({ title: p.title }), '', { id: '', type: 'app', name: 'navigation', label: p.title, options: { [theme]: { page: p.id } } });
+			link(`page:${p.id}`, m.add_link({ title: p.title }), { id: '', type: 'app', name: 'navigation', label: p.title, options: { [theme]: { page: p.id } } });
 		}
 		if (links.length) all.devices.push({ id: 'pages', name: m.add_links(), family: 'pages', kind: m.add_pages_kind(), rooms: [], online: true, onPage: false, widgets: [], functions: links });
 		return all;
@@ -366,7 +365,7 @@
 	/** The widget an element gives, for the window's preview: drawn by the theme, else by Base. */
 	function addPreview(added: Added) {
 		const e = newElement(added, true);
-		if (draft?.theme) return themePreview(e);
+		if (draft?.theme) return themePreview(e, true);
 		const service = serviceOf(e, app.services);
 		return service ? elementSpec(e, service) : undefined;
 	}
@@ -465,17 +464,24 @@
 		}
 	}
 
-	async function addElements(added: Added[]) {
-		const elements = added.map((a, i) => newElement(a, i === 0));
-		const inCell = addSlot?.cell != null; // the theme gives the focus to the element in its cell
-		list().push(...elements);
+	/** A slot to fill (a cell of the theme's page): one element, then the window closes. */
+	const addStays = $derived(addSlot?.cell == null);
+	/** The element added last while the window stays open, for its « Annuler ». */
+	let addedLast = '';
+
+	async function addElement(added: Added) {
+		const element = newElement(added, true);
+		list().push(element);
+		announce = m.card_added({ name: name(element) });
+		addedLast = element.id;
+		if (addStays) return;
+		// The theme gives the focus to the element in its cell.
 		adding = false;
-		announce = elements.length === 1 ? m.card_added({ name: name(elements[0]) }) : m.add_added_many({ count: elements.length });
-		await tick();
-		// The list's settings button; in the preview, back to « Ajouter » (the page placed them).
-		const settings = document.getElementById(`set-${elements[0].id}`);
-		if (settings) settings.focus();
-		else if (!inCell) barAdd?.focus();
+	}
+	function undoAdd() {
+		const at = list().findIndex((e) => e.id === addedLast);
+		if (at >= 0) list().splice(at, 1);
+		announce = '';
 	}
 </script>
 
@@ -719,10 +725,10 @@
 	title={addSlot && addSlot.cell !== null ? m.add_title_cell({ page: draft?.title ?? '' }) : m.add_title({ page: draft?.title ?? '' })}
 	devices={catalogue.devices}
 	hidden={catalogue.hidden}
-	theme={manifest?.name ?? 'Base'}
-	format={formatWords(addFormat)}
+	stay={addStays}
 	preview={addPreview}
-	onadd={addElements}
+	onadd={addElement}
+	onundo={undoAdd}
 />
 
 <!-- Closing otherwise than by « Valider » (Escape, ×) cancels. -->

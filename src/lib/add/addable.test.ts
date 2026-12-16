@@ -35,14 +35,13 @@ test('one entry per device, by family then name, with its widgets and its functi
 	expect(devices[2].functions.map((f) => f.id)).toEqual(['p:flowRate']);
 });
 
-test('groups by family or by room, devices without room last', () => {
+test('groups by room, devices without room last', () => {
 	const { devices } = addable([shutter, pump, lamp], baseLike, [], (c) => c);
-	expect(groups(devices, 'family').map((f) => [f.id, f.count])).toEqual([['light', 1], ['open', 1], ['other', 1]]);
-	const rooms = groups(devices, 'room');
+	const rooms = groups(devices);
 	expect(rooms.map((r) => r.count)).toEqual([1, 2]);
 	expect(rooms[0].id).toBe('Séjour');
-	expect(inGroup(devices[0], 'room', 'Séjour')).toBe(true);
-	expect(inGroup(devices[1], 'room', 'Séjour')).toBe(false);
+	expect(inGroup(devices[0], 'Séjour')).toBe(true);
+	expect(inGroup(devices[1], 'Séjour')).toBe(false);
 });
 
 test('readable names: title, known identifier, else split with the original', () => {

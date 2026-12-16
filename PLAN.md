@@ -131,6 +131,11 @@ Le widget ne touche jamais le réseau : il reçoit une poignée (`ThingHandle`) 
        type, fonctions), classement par **pièce** ou par **famille** (pastilles pour filtrer
        sur l'autre), badge « Sur la page » (ajout répété possible, avec un autre widget) ;
        widgets indisponibles dans le format montrés grisés.
+     - **Refonte du 2026-12-16** (maquettes `docs/maquettes/ajout-widgets-{hex,base}.html`) : une
+       seule colonne par pièce, chaque appareil avec ses widgets dessinés ; un clic sur le widget
+       l'ajoute (plus de bouton « Ajouter », de cartes à description, de familles ni de pastilles) ;
+       les fonctions se déplient sous l'appareil ; depuis une case la fenêtre se ferme, depuis la
+       barre elle reste ouverte (« Annuler », « Terminé ») ; widgets hors format non montrés.
      - **Codé le 2026-11-24** (non commité, à essayer dans l'app) : contrat THEMES.md (`format` des
        pages types, `name` / `description` / `formats` des widgets, `writable` dans `accepts`,
        `eria-add {cell, format?, options?}`), widget choisi gardé sur l'élément ; pièces = zones du

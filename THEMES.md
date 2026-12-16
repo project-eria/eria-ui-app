@@ -74,10 +74,10 @@ where they live: [`src-tauri/keys/README.md`](src-tauri/keys/README.md).
 Three axes (PLAN §2.2): the **format** comes from the slot being filled (each slot has one format,
 named freely by the theme: Hex uses `hex`); **device widgets** accept a type of device (`{service: …}`),
 several per type if the theme likes; **data widgets** accept a type of value or action (`property`,
-`choice`, `action`, `event`), several per type too. The « Ajouter » window offers a typed device's
-widgets first, and « Détailler les fonctions » instead: one element per checked function, each with a
-data widget. A device no device widget accepts is only offered by its functions. Widgets whose
-`formats` don't include the slot's format are shown greyed, never picked.
+`choice`, `action`, `event`), several per type too. The « Ajouter » window draws a typed device's
+widgets, each one a choice that adds the device; its functions unfold under it, one element per
+function chosen, with a data widget. A device no device widget accepts is only offered by its functions. Widgets whose
+`formats` don't include the slot's format are not offered.
 | `options` | declared per level (`theme`, `page`, `element`) with a `default`; a theme reads only its own options (`options.<id>` of pages and elements). An element option with a `label` (`{fr, en}`) is offered in the settings of the elements whose widget or page type lists it (see Settings) |
 
 ## SDK — `/_sdk/eria-widgets.js`
@@ -186,7 +186,8 @@ lists every name in a static `names` array. With `icons`, the values of a choice
 
 `preview` names an element the app creates, inert, to show a widget as the page type draws it:
 in the settings panel (it follows every change before saving) and in the « Ajouter » window. It
-gets `element` (the `ThemeElement` with its pending options), `terminal` and `layout` (the page's).
+gets `element` (the `ThemeElement` with its pending options), `terminal` and `layout` (the page's),
+and `compact` (true in the « Ajouter » window, which shows many previews at once: the widget alone, small).
 Without `preview`, the app shows the widget alone.
 
 ### Panels
