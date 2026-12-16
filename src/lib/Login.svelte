@@ -186,7 +186,7 @@
 						bind:this={pinInput}
 						oninput={() => (pin = pin.replace(/\D/g, '').slice(0, 4))}
 						aria-describedby="pin-help pin-error"
-						aria-invalid={error ? true : undefined}
+						aria-invalid={error && !pin ? true : undefined}
 					/>
 					<span class="eria-login-dots" aria-hidden="true">
 						{#each [0, 1, 2, 3] as i (i)}<span class="eria-login-dot" data-on={i < pin.length || undefined}></span>{/each}
@@ -244,7 +244,7 @@
 
 					<Field.Field data-invalid={error ? true : undefined}>
 						<Field.Label for="pin">{m.login_pin()}</Field.Label>
-						<PinField id="pin" bind:value={pin} bind:ref={pinInput} describedby="pin-help pin-error" invalid={!!error} />
+						<PinField id="pin" bind:value={pin} bind:ref={pinInput} describedby="pin-help pin-error" invalid={!!error && !pin} />
 						<Field.Description id="pin-help">{m.login_pin_help()}</Field.Description>
 						<!-- Always in the DOM so the message is announced when it appears. -->
 						<p class="font-semibold text-destructive empty:hidden" id="pin-error" role="alert">{error}</p>
