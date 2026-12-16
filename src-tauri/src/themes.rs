@@ -260,27 +260,27 @@ mod tests {
     use super::*;
 
     // Packed and signed with the test key by scripts/pack-theme.sh.
-    const ARCHIVE: &[u8] = include_bytes!("../fixtures/minimal.tar");
-    const SIG: &str = include_str!("../fixtures/minimal.tar.sig");
+    const ARCHIVE: &[u8] = include_bytes!("../fixtures/test.tar");
+    const SIG: &str = include_str!("../fixtures/test.tar.sig");
 
     #[test]
     fn accepts_a_signed_theme_and_serves_its_files() {
         let themes =
             Themes::new(std::env::temp_dir().join(format!("eria-themes-{}", std::process::id())));
         let manifest = themes
-            .load("minimal", "h1", &STANDARD.encode(ARCHIVE), SIG)
+            .load("test", "h1", &STANDARD.encode(ARCHIVE), SIG)
             .unwrap();
-        assert_eq!(manifest["name"], "Minimal (test technique)");
+        assert_eq!(manifest["name"], "Test technique");
         assert_eq!(manifest["verified"], false); // no REPORT.md in the archive
-        assert!(themes.file("/minimal/index.js").is_some());
+        assert!(themes.file("/test/index.js").is_some());
         assert!(themes.file("/other/index.js").is_none());
         assert!(themes.file("/_sdk/eria-widgets.js").is_some());
-        assert!(themes.manifest("minimal", "h1").is_some());
+        assert!(themes.manifest("test", "h1").is_some());
         // The local copy is checked again on load.
         themes.retain(&[]);
-        assert!(themes.load_cached("minimal", "h1").is_ok());
+        assert!(themes.load_cached("test", "h1").is_ok());
         assert!(
-            themes.load_cached("minimal", "h2").is_err(),
+            themes.load_cached("test", "h2").is_err(),
             "another version needs downloading"
         );
     }
@@ -291,8 +291,8 @@ mod tests {
         let at = tampered.len() / 2;
         tampered[at] ^= 1;
         let err = |r: Result<Theme, String>| r.err().unwrap_or_default();
-        assert!(err(check("minimal", "h", &tampered, SIG)).contains("signature"));
+        assert!(err(check("test", "h", &tampered, SIG)).contains("signature"));
         assert!(err(check("other", "h", ARCHIVE, SIG)).contains("id differs"));
-        assert!(check("minimal", "h", ARCHIVE, "bm90IGEgc2lnbmF0dXJl").is_err());
+        assert!(check("test", "h", ARCHIVE, "bm90IGEgc2lnbmF0dXJl").is_err());
     }
 }

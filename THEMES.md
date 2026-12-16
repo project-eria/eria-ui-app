@@ -38,21 +38,21 @@ where they live: [`src-tauri/keys/README.md`](src-tauri/keys/README.md).
 
 ```json
 {
-	"id": "minimal",
-	"name": "Minimal",
+	"id": "exemple",
+	"name": "Exemple",
 	"version": "0.1.0",
 	"sdk": 3,
 	"entry": "index.js",
 	"aspects": [{ "id": "clair", "name": "Clair", "css": "aspects/clair.css", "scheme": "light" }],
-	"pages": [{ "tag": "minimal-page", "terminals": ["desktop"] }],
+	"pages": [{ "tag": "exemple-page", "terminals": ["desktop"] }],
 	"widgets": [
-		{ "tag": "minimal-light", "accepts": [{ "service": "LightBasic" }, { "service": "LightDimmer" }], "options": ["color"] },
-		{ "tag": "minimal-value", "accepts": [{ "property": "*" }] }
+		{ "tag": "exemple-light", "accepts": [{ "service": "LightBasic" }, { "service": "LightDimmer" }], "options": ["color"] },
+		{ "tag": "exemple-value", "accepts": [{ "property": "*" }] }
 	],
 	"options": {
 		"theme": {},
 		"page": { "subtitle": { "type": "string", "default": "" } },
-		"element": { "color": { "default": "", "label": { "fr": "Couleur", "en": "Color" }, "choices": [{ "value": "", "label": { "fr": "Selon l'appareil", "en": "From the device" } }, { "value": "warm", "label": { "fr": "Chaude", "en": "Warm" }, "swatch": "var(--minimal-warm)" }] } }
+		"element": { "color": { "default": "", "label": { "fr": "Couleur", "en": "Color" }, "choices": [{ "value": "", "label": { "fr": "Selon l'appareil", "en": "From the device" } }, { "value": "warm", "label": { "fr": "Chaude", "en": "Warm" }, "swatch": "var(--exemple-warm)" }] } }
 	}
 }
 ```
@@ -249,5 +249,4 @@ browser. The app puts them on `<html>`; a theme follows them:
 | Clair / sombre | Base's `.dark` class | a theme with a light and a dark aspect follows it; one with a single aspect keeps it |
 | Taille du texte | root font size 100 / 118.75 / 137.5 % | sizes in `rem` follow |
 
-Example: [`themes-examples/minimal/`](themes-examples/minimal/) — a technical test of this
-contract, not a design.
+Example: Hex, in the eria-ui-app-themes repository.

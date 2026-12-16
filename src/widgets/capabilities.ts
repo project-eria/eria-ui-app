@@ -198,7 +198,7 @@ export class EriaTrigger extends EriaWidget {
 	}
 }
 
-/** Camera (Base, minimal): its latest small image, its name and the time of the image. */
+/** Camera (Base): its latest small image, its name and the time of the image. */
 export class EriaCamera extends EriaWidget {
 	static styles = [
 		widgetStyles,

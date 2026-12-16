@@ -1,7 +1,7 @@
 #!/bin/sh
 # Packs a theme folder into <out>/<id>.tar and signs it (<id>.tar.sig) with the
 # update key. Default key: the test key, accepted by development builds only.
-#   scripts/pack-theme.sh themes-examples/minimal ../eria-ui-server/themes [key]
+#   scripts/pack-theme.sh ../eria-ui-app-themes/dist/hex ../eria-ui-server/themes [key]
 # Runs from any folder: the signer is the app's (pnpm tauri), so paths are made
 # absolute and pnpm runs in the app's folder.
 set -eu
