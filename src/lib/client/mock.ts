@@ -48,7 +48,7 @@ let profiles: Required<Profile>[] = [
 ];
 
 // What the relay says of this terminal.
-const terminals: Terminal[] = [{ id: 't1', name: 'Mac', type: '', detectedType: 'desktop', homePage: '' }];
+const terminals: Terminal[] = [{ id: 't1', name: 'Mac', type: '', detectedType: 'desktop' }];
 
 let me: Profile | null = profiles[1];
 const resources = () => ({ pages, themes: {}, themeErrors: {} });

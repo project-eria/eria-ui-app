@@ -100,9 +100,10 @@ export type ProfileFormat = 'desktop' | 'phone' | 'tablet' | 'wall-tablet' | 'tv
 export interface TerminalProfile {
 	id: string;
 	name: string;
-	/** Format, theme and aspect are fixed at creation. */
+	/** Format and theme are fixed at creation. */
 	format: ProfileFormat;
 	theme: string;
+	/** Applied to all its pages, when their theme has it. */
 	aspect: string;
 	/** One of its pages, "" = its first. */
 	homePage: string;
@@ -120,8 +121,6 @@ export interface Resources {
 	themes: Record<string, import('../theme').ThemeManifest>;
 	/** Why a theme was refused, by id (its pages show with Base). */
 	themeErrors: Record<string, string>;
-	/** The house's start page, for terminals without their own ("" = none). */
-	homePage?: string;
 	/** The terminal profiles, the default one first. */
 	terminalProfiles?: TerminalProfile[];
 }
@@ -133,14 +132,10 @@ export interface Terminal {
 	/** Screen size chosen by the admin; "" = the detected one. */
 	type: string;
 	detectedType: string;
-	/** Page opened at start; "" = the house's. */
-	homePage?: string;
 	/** The profile the admin gave it ("" = the default one). */
 	terminalProfile?: string;
 	/** Its owner (a phone's person, 0: none). */
 	owner?: number;
-	/** An aspect of its pages' theme chosen by the admin ("" = the pages' own): a lighter one for a slow terminal. */
-	aspect?: string;
 }
 
 /** A terminal record in auth (AUTH-DESIGN §1.2, §2.5). */
@@ -334,20 +329,16 @@ function toTerminal(t: {
 	name: string;
 	screen?: string;
 	detectedScreen?: string;
-	homePage?: string;
 	terminalProfile?: string;
 	owner?: number;
-	aspect?: string;
 }): Terminal {
 	return {
 		id: t.id,
 		name: t.name,
 		type: t.screen ?? '',
 		detectedType: t.detectedScreen ?? '',
-		homePage: t.homePage ?? '',
 		terminalProfile: t.terminalProfile ?? '',
-		owner: t.owner ?? 0,
-		aspect: t.aspect ?? ''
+		owner: t.owner ?? 0
 	};
 }
 

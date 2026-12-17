@@ -96,6 +96,13 @@
 			.sort((a, b) => Number(b.id === home) - Number(a.id === home))
 			.map((p) => ({ href: `/page/${p.id}`, label: () => p.title, icon: p.id === home ? HouseIcon : LayoutGridIcon }));
 	});
+	// The start page changed (on this terminal or another): a terminal showing the former one follows.
+	let formerHome: string | undefined;
+	$effect(() => {
+		const home = startPage()?.id;
+		if (formerHome && home && home !== formerHome && page.params.id === formerHome) void goto(`/page/${home}`, { replace: true });
+		formerHome = home;
+	});
 	/** The page shown may be edited here: by a parent, or this terminal's owner (its profile). */
 	const canEditShown = $derived.by(() => {
 		const shown = app.pages.find((p) => p.id === page.params.id);

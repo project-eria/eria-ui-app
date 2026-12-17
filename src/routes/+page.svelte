@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Start: this terminal's start page, else the house's, else the first page;
+	// Start: the start page of this terminal's configuration, else its first page;
 	// before any page exists (first start, PLAN §5.000), a notice that sends the
 	// parents to Pages.
 	import { goto } from '$app/navigation';

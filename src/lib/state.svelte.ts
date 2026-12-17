@@ -20,7 +20,6 @@ export const app = $state({
 	/** Every page (PLAN §5.000: the same on every terminal). */
 	pages: [] as Page[],
 	/** The house's start page ("" = none chosen). */
-	homePage: '',
 	/** This terminal, as the server knows it (short code, name, type). */
 	terminal: null as Terminal | null,
 	/** Themes checked by the Rust side and imported, by id. */
@@ -204,7 +203,6 @@ export function cancelServerChange() {
 function useResources(r: Resources) {
 	app.profileLoading = false;
 	app.pages = r.pages;
-	app.homePage = r.homePage ?? '';
 	app.terminalProfiles = r.terminalProfiles ?? [];
 	app.themeErrors = { ...r.themeErrors };
 	for (const [id, manifest] of Object.entries(r.themes ?? {})) {
@@ -221,10 +219,10 @@ function useResources(r: Resources) {
 	}
 }
 
-/** The aspect a page is shown with here: the one the admin chose for this
- * terminal when the page's theme (or Base) has it, else the page's own. */
+/** The aspect a page is shown with: its configuration's when the page's
+ * theme (or Base) has it, else the page's own. */
 export function aspectOf(page: Page): string {
-	const own = app.terminal?.aspect;
+	const own = profileById(profileOf(page))?.aspect;
 	if (!own) return page.aspect;
 	const manifest = page.theme ? app.themes[page.theme] : undefined;
 	const offered = page.theme ? (manifest?.aspects ?? []) : baseAspects;
@@ -300,7 +298,7 @@ export async function chooseServer(url: string, name?: string, color?: string) {
  * the new one's local copy shows until it answers. */
 export async function switchServer(id: string) {
 	await client.useServer(id);
-	Object.assign(app, { me: undefined, services: [], pages: [], homePage: '', terminal: null, themeErrors: {}, loading: true, refused: null, enrollment: undefined });
+	Object.assign(app, { me: undefined, services: [], pages: [], terminal: null, themeErrors: {}, loading: true, refused: null, enrollment: undefined });
 	await loadSaved();
 	app.server = currentServer()?.url || null;
 	await showCached();
@@ -313,11 +311,8 @@ export async function signOut() {
 
 /** The page opened at start, in the profile shown; a start page deleted since is skipped. */
 export function startPage(): Page | undefined {
-	// The shown profile's start page; for the default one, the terminal's or the
-	// house's former one; else its first page. Without profiles (an older server), every page.
+	// The shown profile's start page, else its first page. Without profiles (an older server), every page.
 	const profile = shownProfile();
 	const pages = profile ? pagesOf(profile.id) : app.pages;
-	const find = (id?: string) => (id ? pages.find((p) => p.id === id) : undefined);
-	const former = !profile || profile.id === DEFAULT_PROFILE ? (find(app.terminal?.homePage) ?? find(app.homePage)) : undefined;
-	return find(profile?.homePage) ?? former ?? pages[0];
+	return pages.find((p) => p.id === profile?.homePage) ?? pages[0];
 }
