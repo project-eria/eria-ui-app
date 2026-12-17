@@ -358,6 +358,8 @@ export class EriaClient {
 	#setpoints = new Map<string, unknown>();
 	#setpointListeners = new Map<string, Set<Listener>>();
 	#handles = new Map<string, ThingHandle>();
+	// One read of the recorded series shared by the widgets asking at the same time.
+	#series: Promise<{ thing: string; property: string }[] | null> | null = null;
 	/** Commands allowed with a confirmation, "thing/kind/name" (from the services' can). */
 	#confirms = new Set<string>();
 	#started = false;
@@ -614,7 +616,10 @@ export class EriaClient {
 				subscribe: (e, l) => this.subscribe(id, e, l),
 				observeSetpoint: (p, l) => this.observeSetpoint(id, p, l),
 				recorded: async () => {
-					const all = await this.#request<{ thing: string; property: string }[] | null>('read', { thing: HISTORY, name: 'series' });
+					this.#series ??= this.#request<{ thing: string; property: string }[] | null>('read', { thing: HISTORY, name: 'series' }).finally(
+						() => (this.#series = null)
+					);
+					const all = await this.#series;
 					return (all ?? []).filter((s) => s.thing === id).map((s) => s.property);
 				},
 				// `query` is a read: sent as is, never confirmed, so no #command.
