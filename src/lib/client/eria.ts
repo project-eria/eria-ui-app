@@ -270,6 +270,8 @@ export interface ThingHandle {
 
 /** The Thing of service-history (README of the app). */
 const HISTORY = 'urn:eria:service:history';
+/** In flight at once, below the 16 eria-ui-server allows per app. */
+const MAX_INFLIGHT = 12;
 
 type Reply = { result?: unknown; error?: { type: string; message: string; retryAfter?: number } };
 
@@ -351,6 +353,8 @@ export class EriaClient {
 	#handles = new Map<string, ThingHandle>();
 	// One read of the recorded series shared by the widgets asking at the same time.
 	#series: Promise<{ thing: string; property: string }[] | null> | null = null;
+	#inflight = 0;
+	#waiting: (() => void)[] = [];
 	/** Commands allowed with a confirmation, "thing/kind/name" (from the services' can). */
 	#confirms = new Set<string>();
 	#started = false;
@@ -453,9 +457,18 @@ export class EriaClient {
 	}
 
 	async #request<T>(op: string, fields: Record<string, unknown> = {}): Promise<T> {
-		const reply = await this.transport.call<Reply>('request', { req: { op, ...fields } });
-		if (reply.error) throw new OpError(reply.error.message, reply.error.type, reply.error.retryAfter ?? 0);
-		return reply.result as T;
+		// eria-ui-server refuses past 16 requests in flight per app: a page
+		// opening sends more at once, so the rest wait for a free slot.
+		while (this.#inflight >= MAX_INFLIGHT) await new Promise<void>((free) => this.#waiting.push(free));
+		this.#inflight++;
+		try {
+			const reply = await this.transport.call<Reply>('request', { req: { op, ...fields } });
+			if (reply.error) throw new OpError(reply.error.message, reply.error.type, reply.error.retryAfter ?? 0);
+			return reply.result as T;
+		} finally {
+			this.#inflight--;
+			this.#waiting.shift()?.();
+		}
 	}
 
 	async services(): Promise<Service[]> {

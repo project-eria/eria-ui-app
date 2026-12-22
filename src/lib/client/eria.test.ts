@@ -130,3 +130,18 @@ test('start returns the local copy and the connection state', async () => {
 	expect(connected).toBe(true);
 	expect(states).toEqual([true]);
 });
+
+test('a page opening many widgets stays under the requests eria-ui-server allows at once', async () => {
+	let inflight = 0;
+	let most = 0;
+	const rust = fakeRust(async () => {
+		most = Math.max(most, ++inflight);
+		await new Promise((r) => setTimeout(r, 1));
+		inflight--;
+		return { result: 1 };
+	});
+	const client = new EriaClient(rust.transport);
+	const reads = Array.from({ length: 40 }, (_, i) => client.thing(`urn:t${i}`).read('v'));
+	expect(await Promise.all(reads)).toEqual(Array(40).fill(1));
+	expect(most).toBeLessThanOrEqual(12);
+});
