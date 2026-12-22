@@ -116,8 +116,8 @@
 			'eria-notices-read': (e) => markRead((e as CustomEvent<{ ids: string[] }>).detail.ids),
 			// Edit mode: an empty cell asks for a new element there.
 			'eria-add': (e) => {
-				const { cell = null, format, options } = (e as CustomEvent<Partial<AddSlot>>).detail ?? {};
-				onAdd?.({ cell, ...(typeof format === 'string' ? { format } : {}), ...(options && typeof options === 'object' ? { options } : {}) });
+				const { cell = null, format, options, title } = (e as CustomEvent<Partial<AddSlot>>).detail ?? {};
+				onAdd?.({ cell, ...(typeof format === 'string' ? { format } : {}), ...(options && typeof options === 'object' ? { options } : {}), ...(typeof title === 'string' ? { title } : {}) });
 			}
 		};
 		for (const [name, handler] of Object.entries(handlers)) el.addEventListener(name, handler);

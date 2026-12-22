@@ -7,7 +7,7 @@ import type { Element, Property, Service } from '../client/eria';
 import { formatValue } from '../../widgets/format';
 import { m } from '../paraglide/messages.js';
 
-export type FamilyId = 'light' | 'open' | 'sensor' | 'energy' | 'weather' | 'pages' | 'other';
+export type FamilyId = 'light' | 'open' | 'sensor' | 'energy' | 'weather' | 'pages' | 'app' | 'other';
 
 /** Family of a capability. ponytail: a table in the app (lot 23 left "how to
  * list the families" open); declare it elsewhere (TD, theme) when a device
@@ -40,6 +40,7 @@ export const familyName = (f: FamilyId): string =>
 		energy: m.family_energy,
 		weather: m.family_weather,
 		pages: m.family_pages,
+		app: m.family_app,
 		other: m.family_other
 	})[f]();
 
@@ -225,14 +226,15 @@ export function highlight(text: string, query: string): [string, string, string]
 	return at < 0 ? [text, '', ''] : [text.slice(0, at), text.slice(at, at + q.length), text.slice(at + q.length)];
 }
 
-/** A device's rooms as listed; « Sans pièce » when it has none, « Pages » for the links. */
-export const roomsOf = (d: AddDevice): string[] => (d.family === 'pages' ? [familyName('pages')] : d.rooms.length ? d.rooms : [m.add_no_room()]);
+/** A device's rooms as listed; « Sans pièce » when it has none, « Pages » for the links, « Sans appareil » for the clock. */
+export const roomsOf = (d: AddDevice): string[] => (d.family === 'pages' || d.family === 'app' ? [familyName(d.family)] : d.rooms.length ? d.rooms : [m.add_no_room()]);
 
-/** The rooms of a list, by name, « Sans pièce » and « Pages » last. */
+/** The rooms of a list, by name, « Sans appareil » first, « Sans pièce » and « Pages » last. */
 export function groups(devices: AddDevice[]): { id: string; name: string; count: number }[] {
 	const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 	const last = [m.add_no_room(), familyName('pages')];
-	const names = [...new Set(devices.flatMap(roomsOf))].sort((a, b) => last.indexOf(a) - last.indexOf(b) || collator.compare(a, b));
+	const rank = (n: string) => (n === familyName('app') ? -2 : last.indexOf(n));
+	const names = [...new Set(devices.flatMap(roomsOf))].sort((a, b) => rank(a) - rank(b) || collator.compare(a, b));
 	return names.map((name) => ({ id: name, name, count: devices.filter((d) => roomsOf(d).includes(name)).length }));
 }
 

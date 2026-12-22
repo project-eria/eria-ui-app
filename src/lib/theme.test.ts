@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (p: string, s: string) => `${s}://localhost/${p}`, invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 import type { Page, Service } from './client/eria';
-import { accepts, elementSettings, groupLinks, layoutsOf, pagePlan, pageSettings, pageTag, themeElement, widgetsFor, withDefaults, type ThemeManifest } from './theme';
+import { accepts, elementSettings, groupLinks, layoutsOf, linkable, pagePlan, pageSettings, pageTag, themeElement, widgetsFor, withDefaults, type ThemeManifest } from './theme';
 
 const manifest: ThemeManifest = {
 	id: 'hex',
@@ -186,4 +186,22 @@ test('widgets for an element: every one that accepts it, greyed out of the slot 
 	expect(accepts({ property: 'boolean', writable: true }, { id: '', type: 'property', thing: 't', name: 'on' }, { ...s, properties: { on: { type: 'boolean', readOnly: true } } } as unknown as Service)).toBe(false);
 	// No format (a page type without one): all of them.
 	expect(widgetsFor(m, { id: '', type: 'property', thing: 't', name: 'on' }, s, undefined, 'fr').every((w) => w.available)).toBe(true);
+});
+
+test('a value of another device: offered by unit, followed by the widget', () => {
+	const water = (id: string, label: string): Service => ({ id: `${id}#WaterMeter`, thing: id, capability: 'WaterMeter', label, online: true, properties: { liters: { type: 'number', unit: 'l', readOnly: true, observable: true } }, actions: {} });
+	const services = [water('urn:hot', 'Eau chaude'), water('urn:cold', 'Eau froide'), meter];
+	const m: ThemeManifest = {
+		id: 'hex',
+		name: 'Hex',
+		widgets: [{ tag: 'hex-water', accepts: [{ property: 'number', unit: ['l'] }] }],
+		options: { theme: {}, page: {}, element: { hot: { default: '', kind: 'property', unit: ['l'] } } }
+	};
+	expect(linkable(m.options!.element.hot, services).map((o) => o.value)).toEqual(['urn:hot#liters', 'urn:cold#liters']); // not the meter without a unit
+	const cold = { id: 'e', type: 'property' as const, thing: 'urn:cold', name: 'liters' };
+	expect(accepts({ property: 'number', unit: ['W'] }, cold, services[1])).toBe(false);
+	const props = (hot: string) => themeElement(m, { ...cold, options: { hex: { hot } } }, services).spec!.props as { linked?: Record<string, { property: string; thing: { id: string } }> };
+	expect(props('urn:hot#liters').linked!.hot).toMatchObject({ property: 'liters', thing: { id: 'urn:hot' } });
+	expect(props('urn:gone#liters').linked).toBeUndefined();
+	expect(props('').linked).toBeUndefined();
 });

@@ -44,7 +44,7 @@
 		type BaseOptions
 	} from '#lib/elements.ts';
 	import { contextName, ruleName, ruleOf, situation } from '#lib/situation.svelte.ts';
-	import { elementSettings, pageSettings, pageTag, themeElement, widgetsFor, type AddSlot, type ThemeOption } from '#lib/theme.ts';
+	import { linkable, elementSettings, pageSettings, pageTag, themeElement, widgetsFor, type AddSlot, type ThemeOption } from '#lib/theme.ts';
 	import { aspects } from '#lib/themes.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -331,6 +331,10 @@
 		const all = addable(app.services, widgetsOf, list(), capabilityName);
 		const theme = draft?.theme;
 		if (!theme) return all;
+		// What the app itself knows, without a device: the clock (accepts {app: "clock"}).
+		const clock: Element = { id: '', type: 'app', name: 'clock', label: m.add_clock() };
+		const clocks = widgetsOf(clock, undefined);
+		if (clocks.some((w) => w.available)) all.devices.unshift({ id: 'clock', name: m.add_clock(), family: 'app', kind: m.add_clock_kind(), rooms: [], online: true, onPage: list().some((e) => e.type === 'app' && e.name === 'clock'), element: clock, widgets: clocks, functions: [] });
 		const links: AddFunction[] = [];
 		const link = (id: string, name: string, element: Element) => {
 			const widgets = widgetsOf(element, undefined);
@@ -723,7 +727,7 @@
 </Dialog.Root>
 <AddDialog
 	bind:open={adding}
-	title={addSlot && addSlot.cell !== null ? m.add_title_cell({ page: draft?.title ?? '' }) : m.add_title({ page: draft?.title ?? '' })}
+	title={addSlot?.title ? addSlot.title : addSlot && addSlot.cell !== null ? m.add_title_cell({ page: draft?.title ?? '' }) : m.add_title({ page: draft?.title ?? '' })}
 	devices={catalogue.devices}
 	hidden={catalogue.hidden}
 	stay={addStays}
@@ -972,7 +976,16 @@
 						{:else}
 							<Field.Field>
 								<Field.Label for="el-opt-{key}">{local(o.label)}</Field.Label>
-								{#if o.choices}
+								{#if o.kind === 'page' || o.kind === 'property'}
+									<NativeSelect.Root id="el-opt-{key}" class="w-full" value={current} onchange={(e) => setThemeOption(key, e.currentTarget.value)}>
+										{#each o.choices ?? [] as c (c.value)}<NativeSelect.Option value={c.value}>{local(c.label)}</NativeSelect.Option>{/each}
+										{#if o.kind === 'page'}
+											{#each app.pages.filter((p) => p.id !== draft!.id) as p (p.id)}<NativeSelect.Option value={p.id}>{m.settings_go_to({ title: p.title })}</NativeSelect.Option>{/each}
+										{:else}
+											{#each linkable(o, app.services) as p (p.value)}<NativeSelect.Option value={p.value}>{p.name}</NativeSelect.Option>{/each}
+										{/if}
+									</NativeSelect.Root>
+								{:else if o.choices}
 									<NativeSelect.Root id="el-opt-{key}" class="w-full" value={current} onchange={(e) => setThemeOption(key, e.currentTarget.value)}>
 										{#each o.choices as c (c.value)}<NativeSelect.Option value={c.value}>{local(c.label)}</NativeSelect.Option>{/each}
 									</NativeSelect.Root>

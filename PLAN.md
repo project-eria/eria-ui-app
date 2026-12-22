@@ -140,8 +140,9 @@ Le widget ne touche jamais le réseau : il reçoit une poignée (`ThingHandle`) 
        pages types, `name` / `description` / `formats` des widgets, `writable` dans `accepts`,
        `eria-add {cell, format?, options?}`), widget choisi gardé sur l'élément ; pièces = zones du
        Thing (`rooms` dans la liste des services d'eria-ui-server) ; Hex 0.9.0 tout en `hex` (la barre
-       de la page Pièce reste en mini-hexagones) + `hex-number`, `hex-value`, `hex-button`. Pas
-       encore de widget rectangulaire dans Hex (Journal, `hex-reading`, `hex-power`).
+       de la page Pièce reste en mini-hexagones) + `hex-number`, `hex-value`, `hex-button`. Hex
+       0.20.0 : widgets `rect` en colonnes de chaque côté du nid (horloge, relevé, mini-graphique,
+       consommation, eau du jour, vent, caméra). Le Journal reste à faire.
    - **Identité d'une cible** (2026-10-09) : **id du Thing + nom** (capacité, propriété, action
      ou événement), jamais l'adresse.
    - **Cible disparue** (2026-10-09) : l'emplacement garde sa place et affiche « introuvable »

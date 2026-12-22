@@ -6,6 +6,7 @@ import type { Can, Element, Page, Service } from './client/eria';
 import type { ThemeElement } from '../sdk';
 import { actionSpec, choicesOf, editChoices, eventSpec, propertySpec, widgetFor, type Choice, type ChoiceEdit } from '../widgets';
 import { baseOf, denied, elementName, serviceOf } from './elements';
+import { readable } from './add/addable';
 
 /** What a theme declares (theme.json), as far as the app reads it. */
 export interface ThemeManifest {
@@ -54,6 +55,8 @@ export interface AddSlot {
 	format?: string;
 	/** This theme's options the new element starts with (Hex: `{zone: "bar"}`). */
 	options?: Record<string, unknown>;
+	/** Title of the window, in the theme's words (Hex: « Ajouter à gauche du nid »). */
+	title?: string;
 }
 
 /** Text of a theme, in the app's language. */
@@ -73,14 +76,17 @@ export function widgetsFor(manifest: ThemeManifest, e: Element, service: Service
 }
 
 /** An option a theme declares; with a `label`, the page editor offers it where a widget or a
- * page type lists it (a list when `choices`, the theme's icons when `kind: "icon"`). */
+ * page type lists it: a list when `choices`, the theme's icons when `kind: "icon"`, after the
+ * `choices` the other pages when `kind: "page"` (the value is a page id), a value of any device
+ * when `kind: "property"` (of one of the `unit`s when given), given to the widget in `linked`. */
 export interface ThemeOption {
 	default?: unknown;
 	/** Name of the setting, per language: {fr, en}. */
 	label?: Record<string, string>;
 	/** `swatch`: a CSS color shown beside the choice (a color of the aspect). */
 	choices?: { value: string; label: Record<string, string>; swatch?: string }[];
-	kind?: 'icon';
+	kind?: 'icon' | 'page' | 'property';
+	unit?: string[];
 }
 
 /** The element options to offer for a widget on a page type, in the theme's order. */
@@ -99,8 +105,9 @@ export function pageSettings(manifest: ThemeManifest, pageTag: string | undefine
 }
 
 /** `choice`: a property whose schema offers values (`enum`, `oneOf`, an array of them);
- * `writable`: with `property`, only writable (true) or read-only (false) properties. */
-export type Accept = { service?: string; property?: string; writable?: boolean; choice?: boolean; action?: boolean | string; event?: boolean | string; app?: string };
+ * `writable`: with `property`, only writable (true) or read-only (false) properties;
+ * `unit`: with `property`, only values in one of these units. */
+export type Accept = { service?: string; property?: string; writable?: boolean; unit?: string[]; choice?: boolean; action?: boolean | string; event?: boolean | string; app?: string };
 
 /** Terminal types, smallest to largest (PLAN §5.4). */
 const order = ['watch', 'phone', 'tablet', 'wall-tablet', 'desktop', 'tv'];
@@ -137,7 +144,7 @@ export function accepts(a: Accept, e: Element, service: Service | undefined): bo
 		case 'property': {
 			const schema = service?.properties[e.name];
 			if (a.choice !== undefined) return a.choice === true && schema !== undefined && !schema.readOnly && choicesOf(schema) !== undefined;
-			return a.property !== undefined && any(a.property, schema?.type) && (a.writable === undefined || a.writable === (schema !== undefined && !schema.readOnly));
+			return a.property !== undefined && any(a.property, schema?.type) && (a.writable === undefined || a.writable === (schema !== undefined && !schema.readOnly)) && (!a.unit || a.unit.includes(schema?.unit ?? ''));
 		}
 		case 'action':
 			return a.action !== undefined && any(a.action, e.name);
@@ -177,6 +184,34 @@ function canOf(service: Service | undefined, services: Service[]): Can | undefin
 	return { read: merge('read'), write: merge('write'), invoke: merge('invoke'), confirm: merge('confirm') };
 }
 
+/** The values an option of kind `property` offers: every readable number of the house, by name. */
+export function linkable(o: ThemeOption, services: Service[]): { value: string; name: string }[] {
+	const found = new Map<string, string>();
+	for (const s of services) {
+		for (const [name, p] of Object.entries(s.properties)) {
+			if ((p.type !== 'number' && p.type !== 'integer') || p.uriVariables || (o.unit && !o.unit.includes(p.unit ?? ''))) continue;
+			const e: Element = { id: '', type: 'property', thing: s.thing, name };
+			if (!denied(e, services)) found.set(`${s.thing}#${name}`, elementName(e, services));
+		}
+	}
+	return [...found].map(([value, name]) => ({ value, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The values chosen in the element's options of kind `property`, to follow: {<option>: {thing, property, schema, label}}. */
+function linkedOf(manifest: ThemeManifest, options: Record<string, unknown>, services: Service[]) {
+	const linked: Record<string, unknown> = {};
+	for (const [key, o] of Object.entries(manifest.options?.element ?? {})) {
+		const v = options[key];
+		if (o.kind !== 'property' || typeof v !== 'string' || !v) continue;
+		const at = v.lastIndexOf('#');
+		const e: Element = { id: '', type: 'property', thing: v.slice(0, at), name: v.slice(at + 1) };
+		const service = serviceOf(e, services);
+		const props = service && !denied(e, services) ? propertySpec(service, e.name)?.props : undefined;
+		if (props) linked[key] = { thing: props.thing, property: e.name, schema: props.schema, label: readable(e.name, service!.properties[e.name].title).name };
+	}
+	return Object.keys(linked).length ? { linked } : {};
+}
+
 /** An element as given to the theme's page type, with its widget when one fits. */
 export function themeElement(manifest: ThemeManifest, e: Element, services: Service[], pages: { id: string; title: string }[] = []): ThemeElement {
 	const service = serviceOf(e, services);
@@ -210,7 +245,7 @@ export function themeElement(manifest: ThemeManifest, e: Element, services: Serv
 						: undefined) ?? {};
 	const links = e.type === 'app' && e.name === 'navigation-group' ? { links: groupLinks(manifest, e, pages) } : {};
 	const choices = Array.isArray(props.choices) ? { choices: editChoices(props.choices as Choice[], base.options.choices as ChoiceEdit[] | undefined) } : {};
-	return { ...base, spec: { tag, props: { ...props, label: base.name, can: canOf(service, services), options: base.options, ...links, ...choices } } };
+	return { ...base, spec: { tag, props: { ...props, label: base.name, can: canOf(service, services), options: base.options, ...links, ...choices, ...linkedOf(manifest, base.options, services) } } };
 }
 
 /** A page in the map of the pages: `links` are the pages its navigation
