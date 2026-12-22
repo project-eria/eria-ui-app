@@ -50,6 +50,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import ThemePage from '#lib/ThemePage.svelte';
 	import AddDialog from '#lib/add/AddDialog.svelte';
+	import { withSample } from '#lib/add/sample.ts';
 	import RulesDialog from '#lib/RulesDialog.svelte';
 	import IconPicker from '#lib/IconPicker.svelte';
 	import { addable, type AddFunction, type AddWidget, type Added } from '#lib/add/addable.ts';
@@ -362,12 +363,12 @@
 		}
 		return element;
 	}
-	/** The widget an element gives, for the window's preview: drawn by the theme, else by Base. */
+	/** The widget an element gives, for the window's preview: drawn by the theme, else by Base, on sample values. */
 	function addPreview(added: Added) {
 		const e = newElement(added, true);
-		if (draft?.theme) return themePreview(e, true);
 		const service = serviceOf(e, app.services);
-		return service ? elementSpec(e, service) : undefined;
+		const look = draft?.theme ? themePreview(e, true) : service ? elementSpec(e, service) : undefined;
+		return look && service ? withSample(look, service) : look;
 	}
 
 	// --- Group of links: checked pages, in the chosen order ---
