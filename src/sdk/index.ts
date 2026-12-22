@@ -49,10 +49,10 @@ export interface Notice {
 	resolved?: string;
 }
 
-/** A series as service-history gives it (ThingHandle.history): gauge [t, min, max, avg], counter [t, last, delta]. */
+/** A series as service-history gives it (ThingHandle.history): gauge [t, min, max, avg], counter [t, last, delta], angle [t, avg] (degrees, circular mean). */
 export interface HistorySeries {
 	property: string;
-	kind?: 'gauge' | 'counter';
+	kind?: 'gauge' | 'counter' | 'angle';
 	columns?: string[];
 	points?: number[][];
 	refused?: true;
